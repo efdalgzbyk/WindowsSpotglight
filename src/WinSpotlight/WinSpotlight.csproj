@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RollForward>Major</RollForward>
+    <AssemblyName>WinSpotlight</AssemblyName>
+    <RootNamespace>WinSpotlight</RootNamespace>
+    <Version>1.0.0</Version>
+    <Product>WinSpotlight</Product>
+    <Description>Fast, lightweight macOS Spotlight-style desktop launcher for Windows.</Description>
+    <ApplicationIcon>..\..\assets\app.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="..\..\assets\app.ico" Link="Resources\app.ico" />
+  </ItemGroup>
+
+</Project>

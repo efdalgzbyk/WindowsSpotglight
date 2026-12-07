@@ -1,0 +1,10 @@
+namespace WinSpotlight.Models;
+
+public enum ResultCategory
+{
+    App,
+    Calculator,
+    File,
+    Command,
+    Web
+}
