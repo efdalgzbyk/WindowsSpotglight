@@ -8,8 +8,7 @@ using WinSpotlight.Models;
 namespace WinSpotlight.Services;
 
 /// <summary>
-/// Evaluates live mathematical expressions (arithmetic, percentages, functions, constants)
-/// and unit conversions (length, temperature, weight, storage, volume, speed, time, area).
+/// Evaluates live mathematical expressions, physical unit conversions, and cached live currency conversions.
 /// </summary>
 public sealed partial class CalculatorService
 {
@@ -19,6 +18,13 @@ public sealed partial class CalculatorService
         "M8,16 H10 V18 H8 Z M11,16 H13 V18 H11 Z M14,16 H16 V20 H14 Z";
 
     private sealed record UnitSpec(string Category, string Symbol, double ToBaseFactor);
+
+    private readonly CurrencyService? _currencyService;
+
+    public CalculatorService(CurrencyService? currencyService = null)
+    {
+        _currencyService = currencyService;
+    }
 
     private static readonly Dictionary<string, UnitSpec> LinearUnits = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -80,7 +86,7 @@ public sealed partial class CalculatorService
         ["tonne"] = new("mass", "t", 1000.0),
         ["tonnes"] = new("mass", "t", 1000.0),
 
-        // Data storage (base: byte, decimal/binary)
+        // Data storage (base: byte)
         ["b"] = new("data", "B", 1.0),
         ["byte"] = new("data", "B", 1.0),
         ["bytes"] = new("data", "B", 1.0),
@@ -156,8 +162,8 @@ public sealed partial class CalculatorService
         ["hectares"] = new("area", "ha", 10_000.0)
     };
 
-    [GeneratedRegex(@"^\s*(?<val>[+-]?\d+(?:[.,]\d+)?)\s*(?<from>°?[a-zA-Z][a-zA-Z0-9/]*)\s+(?:to|in|as|->)\s+(?<to>°?[a-zA-Z][a-zA-Z0-9/]*)\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex UnitConversionRegex();
+    [GeneratedRegex(@"^\s*(?<sym>[$€£₺¥])?\s*(?<val>[+-]?\d+(?:[.,]\d+)?)\s*(?<from>°?[a-zA-Z$€£₺¥][a-zA-Z0-9/]*)?\s+(?:to|in|as|->)\s+(?<to>°?[a-zA-Z$€£₺¥][a-zA-Z0-9/]*)\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ConversionRegex();
 
     [GeneratedRegex(@"^\s*(?<pct>[+-]?\d+(?:\.\d+)?)\s*%\s+of\s+(?<target>.+?)\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex PercentOfRegex();
@@ -174,8 +180,8 @@ public sealed partial class CalculatorService
 
         string trimmed = query.Trim();
 
-        // 1. Unit Conversion
-        if (TryEvaluateUnitConversion(trimmed, out string unitDisplay, out string unitCopyValue, out string unitSubtitle))
+        // 1. Unit or Currency Conversion
+        if (TryEvaluateUnitOrCurrencyConversion(trimmed, out string unitDisplay, out string unitCopyValue, out string unitSubtitle))
         {
             return CreateCalculatorResult(trimmed, unitDisplay, unitCopyValue, unitSubtitle);
         }
@@ -213,17 +219,17 @@ public sealed partial class CalculatorService
         }
         catch
         {
-            // Clipboard may briefly be locked by another process
+            // Clipboard temporarily locked
         }
     }
 
-    public bool TryEvaluateUnitConversion(string input, out string display, out string copyValue, out string subtitle)
+    public bool TryEvaluateUnitOrCurrencyConversion(string input, out string display, out string copyValue, out string subtitle)
     {
         display = string.Empty;
         copyValue = string.Empty;
         subtitle = string.Empty;
 
-        Match match = UnitConversionRegex().Match(input);
+        Match match = ConversionRegex().Match(input);
         if (!match.Success)
         {
             return false;
@@ -235,10 +241,34 @@ public sealed partial class CalculatorService
             return false;
         }
 
+        string prefixSym = match.Groups["sym"].Value.Trim();
         string fromRaw = match.Groups["from"].Value.Trim();
-        string toRaw = match.Groups["to"].Value.Trim();
+        if (string.IsNullOrEmpty(fromRaw))
+        {
+            fromRaw = prefixSym;
+        }
 
-        // Temperature conversions (non-linear)
+        string toRaw = match.Groups["to"].Value.Trim();
+        if (string.IsNullOrEmpty(fromRaw) || string.IsNullOrEmpty(toRaw))
+        {
+            return false;
+        }
+
+        // 1. Currency Conversion
+        if (_currencyService is not null &&
+            _currencyService.TryNormalizeCurrency(fromRaw, out string fromIso) &&
+            _currencyService.TryNormalizeCurrency(toRaw, out string toIso) &&
+            _currencyService.TryConvert(value, fromIso, toIso, out double convertedCurrency, out bool isLive))
+        {
+            string formattedAmount = convertedCurrency.ToString("N2", CultureInfo.InvariantCulture);
+            display = $"{formattedAmount} {toIso}";
+            copyValue = convertedCurrency.ToString("0.00", CultureInfo.InvariantCulture);
+            string rateTag = isLive ? "Live rate" : "Cached/offline rate";
+            subtitle = $"{FormatNumber(value, maxDecimals: 2)} {fromIso} = {display} ({rateTag})  —  Press Enter to copy";
+            return true;
+        }
+
+        // 2. Temperature Conversion
         if (TryNormalizeTempUnit(fromRaw, out char fromTemp, out string fromTempSym) &&
             TryNormalizeTempUnit(toRaw, out char toTemp, out string toTempSym))
         {
@@ -250,7 +280,7 @@ public sealed partial class CalculatorService
             return true;
         }
 
-        // Linear unit conversions
+        // 3. Linear Physical Unit Conversion
         if (LinearUnits.TryGetValue(fromRaw, out UnitSpec? fromSpec) &&
             LinearUnits.TryGetValue(toRaw, out UnitSpec? toSpec) &&
             string.Equals(fromSpec.Category, toSpec.Category, StringComparison.Ordinal))
@@ -329,14 +359,12 @@ public sealed partial class CalculatorService
             expression = expression[1..].Trim();
         }
 
-        // Normalize common visual operators
         expression = expression
             .Replace('×', '*')
             .Replace('÷', '/')
             .Replace('−', '-')
             .Replace("**", "^", StringComparison.Ordinal);
 
-        // Handle "25% of 400" (or "25% of (400 + 200)")
         Match pctOfMatch = PercentOfRegex().Match(expression);
         if (pctOfMatch.Success)
         {
@@ -346,7 +374,6 @@ public sealed partial class CalculatorService
         }
         else
         {
-            // Handle "200 + 15%" or "200 - 15%"
             Match addSubPct = AddSubtractPercentRegex().Match(expression);
             if (addSubPct.Success)
             {
@@ -357,7 +384,6 @@ public sealed partial class CalculatorService
             }
         }
 
-        // Must contain at least one math operator, function call, or percentage to avoid triggering on plain numbers/words
         if (!LooksLikeMathExpression(expression))
         {
             return false;
@@ -395,7 +421,6 @@ public sealed partial class CalculatorService
             }
             else if (c is '+' or '-' or '*' or '/' or '^' or '%' or '(')
             {
-                // Leading unary sign alone (e.g. "-5") is not a calculation
                 if (i > 0 || c == '(')
                 {
                     hasOperatorOrFunc = true;
@@ -414,12 +439,7 @@ public sealed partial class CalculatorService
         }
 
         double rounded = Math.Round(value, 10, MidpointRounding.AwayFromZero);
-        if (Math.Abs(value - rounded) < 1e-9)
-        {
-            return rounded;
-        }
-
-        return value;
+        return Math.Abs(value - rounded) < 1e-9 ? rounded : value;
     }
 
     private static string FormatNumber(double value, int maxDecimals = 8)
@@ -435,10 +455,6 @@ public sealed partial class CalculatorService
         return rounded.ToString(format, CultureInfo.InvariantCulture);
     }
 
-    /// <summary>
-    /// Recursive-descent mathematical expression evaluator supporting +, -, *, /, %, ^,
-    /// unary +/-, parentheses, implicit multiplication, constants (pi, e), and common math functions.
-    /// </summary>
     private sealed class ExpressionParser
     {
         private readonly string _text;
@@ -517,7 +533,6 @@ public sealed partial class CalculatorService
                 }
                 else if (_pos < _text.Length && (_text[_pos] == '(' || char.IsLetter(_text[_pos])))
                 {
-                    // Implicit multiplication, e.g., 2(3+4) or 2pi or 3sqrt(16)
                     left *= ParsePower();
                 }
                 else
@@ -535,9 +550,7 @@ public sealed partial class CalculatorService
             SkipWhitespace();
             if (MatchChar('^'))
             {
-                // Exponentiation is right-associative
-                double right = ParsePower();
-                return Math.Pow(left, right);
+                return Math.Pow(left, ParsePower());
             }
 
             return left;
@@ -587,7 +600,6 @@ public sealed partial class CalculatorService
                 next++;
             }
 
-            // Treat '%' as postfix percentage when at end or followed by an operator / closing paren / comma
             if (next >= _text.Length)
             {
                 return true;
@@ -732,7 +744,7 @@ public sealed partial class CalculatorService
                 ("pow", 2) => Math.Pow(args[0], args[1]),
                 ("min", 2) => Math.Min(args[0], args[1]),
                 ("max", 2) => Math.Max(args[0], args[1]),
-                _ => throw new FormatException($"Unknown function '{name}' with {args.Count} argument(s).")
+                _ => throw new FormatException($"Unknown function '{name}'.")
             };
         }
 

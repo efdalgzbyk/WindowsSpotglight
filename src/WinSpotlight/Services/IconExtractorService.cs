@@ -1,5 +1,5 @@
 using System;
-using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -11,19 +11,48 @@ using WinSpotlight.Helpers;
 namespace WinSpotlight.Services;
 
 /// <summary>
-/// Extracts crisp, high-resolution native Windows icons for apps, shortcuts, files, and folders
-/// and caches frozen cross-thread BitmapSources in memory.
+/// Extracts crisp native Windows icons (including shell:AppsFolder UWP icons) into a
+/// RAM-bounded LRU memory cache of frozen cross-thread BitmapSources.
 /// </summary>
 public sealed class IconExtractorService
 {
-    private const int DesiredIconSize = 64;
+    // 48x48 BGRA is ~9 KB per icon — crisp at 150% DPI while keeping RAM usage tiny
+    private const int DesiredIconSize = 48;
+    private const int MaxCachedIcons = 250;
 
-    private readonly ConcurrentDictionary<string, ImageSource?> _cache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly object _lock = new();
+    private readonly Dictionary<string, LinkedListNode<CacheEntry>> _map = new(StringComparer.OrdinalIgnoreCase);
+    private readonly LinkedList<CacheEntry> _lru = new();
+
+    private sealed record CacheEntry(string Key, ImageSource? Icon);
+
+    public int CachedCount
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _map.Count;
+            }
+        }
+    }
 
     public bool TryGetCachedIcon(string path, bool isDirectory, out ImageSource? icon)
     {
         string key = GetCacheKey(path, isDirectory);
-        return _cache.TryGetValue(key, out icon);
+        lock (_lock)
+        {
+            if (_map.TryGetValue(key, out LinkedListNode<CacheEntry>? node))
+            {
+                _lru.Remove(node);
+                _lru.AddFirst(node);
+                icon = node.Value.Icon;
+                return true;
+            }
+        }
+
+        icon = null;
+        return false;
     }
 
     public ImageSource? GetIcon(string path, bool isDirectory = false)
@@ -34,12 +63,42 @@ public sealed class IconExtractorService
         }
 
         string cacheKey = GetCacheKey(path, isDirectory);
-        return _cache.GetOrAdd(cacheKey, _ => ExtractIconCore(path, isDirectory));
+        if (TryGetCachedIcon(path, isDirectory, out ImageSource? cached))
+        {
+            return cached;
+        }
+
+        ImageSource? extracted = ExtractIconCore(path, isDirectory);
+
+        lock (_lock)
+        {
+            if (_map.TryGetValue(cacheKey, out LinkedListNode<CacheEntry>? existing))
+            {
+                return existing.Value.Icon;
+            }
+
+            var node = new LinkedListNode<CacheEntry>(new CacheEntry(cacheKey, extracted));
+            _lru.AddFirst(node);
+            _map[cacheKey] = node;
+
+            while (_map.Count > MaxCachedIcons && _lru.Last is not null)
+            {
+                LinkedListNode<CacheEntry> oldest = _lru.Last;
+                _lru.RemoveLast();
+                _map.Remove(oldest.Value.Key);
+            }
+        }
+
+        return extracted;
     }
 
     public void ClearCache()
     {
-        _cache.Clear();
+        lock (_lock)
+        {
+            _map.Clear();
+            _lru.Clear();
+        }
     }
 
     private static string GetCacheKey(string path, bool isDirectory)
@@ -49,13 +108,17 @@ public sealed class IconExtractorService
             return "dir::generic";
         }
 
+        if (path.StartsWith("shell:", StringComparison.OrdinalIgnoreCase))
+        {
+            return "uwp::" + path;
+        }
+
         string ext = Path.GetExtension(path);
         if (string.IsNullOrEmpty(ext))
         {
             return "file::" + path;
         }
 
-        // Executables, shortcuts, icons, and MSI installers carry unique per-file icons
         if (ext.Equals(".exe", StringComparison.OrdinalIgnoreCase) ||
             ext.Equals(".lnk", StringComparison.OrdinalIgnoreCase) ||
             ext.Equals(".ico", StringComparison.OrdinalIgnoreCase) ||
@@ -65,14 +128,14 @@ public sealed class IconExtractorService
             return "file::" + path;
         }
 
-        // Share cached icon across files with the same document/media extension
         return "ext::" + ext.ToLowerInvariant();
     }
 
     private static ImageSource? ExtractIconCore(string path, bool isDirectory)
     {
-        // Primary: IShellItemImageFactory delivers high-res alpha-blended Vista/10/11 icons
-        if (File.Exists(path) || Directory.Exists(path))
+        bool isShellUri = path.StartsWith("shell:", StringComparison.OrdinalIgnoreCase);
+
+        if (isShellUri || File.Exists(path) || Directory.Exists(path))
         {
             ImageSource? highRes = TryExtractViaShellItemImageFactory(path);
             if (highRes is not null)
@@ -81,8 +144,7 @@ public sealed class IconExtractorService
             }
         }
 
-        // Fallback: SHGetFileInfo works reliably for extensions, virtual paths, or non-STA threads
-        return TryExtractViaShellFileInfo(path, isDirectory);
+        return isShellUri ? null : TryExtractViaShellFileInfo(path, isDirectory);
     }
 
     private static ImageSource? TryExtractViaShellItemImageFactory(string path)

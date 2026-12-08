@@ -52,6 +52,9 @@ public sealed class CategoryToBadgeBackgroundConverter : IValueConverter
     private static readonly SolidColorBrush FileBrush = Freeze(Color.FromRgb(0x36, 0x2B, 0x1A));
     private static readonly SolidColorBrush CommandBrush = Freeze(Color.FromRgb(0x38, 0x20, 0x28));
     private static readonly SolidColorBrush WebBrush = Freeze(Color.FromRgb(0x18, 0x2E, 0x3C));
+    private static readonly SolidColorBrush ClipboardBrush = Freeze(Color.FromRgb(0x2E, 0x22, 0x40));
+    private static readonly SolidColorBrush WindowBrush = Freeze(Color.FromRgb(0x1A, 0x32, 0x36));
+    private static readonly SolidColorBrush TerminalBrush = Freeze(Color.FromRgb(0x21, 0x33, 0x24));
 
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
@@ -63,15 +66,16 @@ public sealed class CategoryToBadgeBackgroundConverter : IValueConverter
                 ResultCategory.File => FileBrush,
                 ResultCategory.Command => CommandBrush,
                 ResultCategory.Web => WebBrush,
+                ResultCategory.Clipboard => ClipboardBrush,
+                ResultCategory.Window => WindowBrush,
+                ResultCategory.Terminal => TerminalBrush,
                 _ => AppBrush
             }
             : AppBrush;
     }
 
-    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
-    {
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         throw new NotSupportedException();
-    }
 
     private static SolidColorBrush Freeze(Color color)
     {
@@ -88,6 +92,9 @@ public sealed class CategoryToBadgeForegroundConverter : IValueConverter
     private static readonly SolidColorBrush FileBrush = Freeze(Color.FromRgb(0xFB, 0xBF, 0x24));
     private static readonly SolidColorBrush CommandBrush = Freeze(Color.FromRgb(0xFB, 0x71, 0x85));
     private static readonly SolidColorBrush WebBrush = Freeze(Color.FromRgb(0x38, 0xBD, 0xF8));
+    private static readonly SolidColorBrush ClipboardBrush = Freeze(Color.FromRgb(0xC0, 0x84, 0xFC));
+    private static readonly SolidColorBrush WindowBrush = Freeze(Color.FromRgb(0x2D, 0xD4, 0xBF));
+    private static readonly SolidColorBrush TerminalBrush = Freeze(Color.FromRgb(0x4A, 0xDE, 0x80));
 
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
@@ -99,15 +106,16 @@ public sealed class CategoryToBadgeForegroundConverter : IValueConverter
                 ResultCategory.File => FileBrush,
                 ResultCategory.Command => CommandBrush,
                 ResultCategory.Web => WebBrush,
+                ResultCategory.Clipboard => ClipboardBrush,
+                ResultCategory.Window => WindowBrush,
+                ResultCategory.Terminal => TerminalBrush,
                 _ => AppBrush
             }
             : AppBrush;
     }
 
-    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
-    {
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         throw new NotSupportedException();
-    }
 
     private static SolidColorBrush Freeze(Color color)
     {
@@ -115,4 +123,49 @@ public sealed class CategoryToBadgeForegroundConverter : IValueConverter
         brush.Freeze();
         return brush;
     }
+}
+
+public sealed class ArmedToSubtitleBrushConverter : IValueConverter
+{
+    private static readonly SolidColorBrush WarningBrush = CreateWarningBrush();
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        if (value is true)
+        {
+            return WarningBrush;
+        }
+
+        return Application.Current?.TryFindResource("SecondaryTextBrush") ?? Brushes.Gray;
+    }
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+
+    private static SolidColorBrush CreateWarningBrush()
+    {
+        var brush = new SolidColorBrush(Color.FromRgb(0xFB, 0x71, 0x85));
+        brush.Freeze();
+        return brush;
+    }
+}
+
+public sealed class DoubleToCornerRadiusConverter : IValueConverter
+{
+    public bool BottomOnly { get; set; }
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        double radius = value is double d ? Math.Max(0, d) : 14.0;
+        if (BottomOnly)
+        {
+            double inner = Math.Max(0, radius - 1.0);
+            return new CornerRadius(0, 0, inner, inner);
+        }
+
+        return new CornerRadius(radius);
+    }
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
 }

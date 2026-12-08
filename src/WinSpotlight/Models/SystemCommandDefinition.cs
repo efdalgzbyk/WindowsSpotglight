@@ -7,4 +7,5 @@ public sealed record SystemCommandDefinition(
     string Title,
     string Description,
     string GlyphPathData,
-    Action Execute);
+    Action Execute,
+    bool RequiresConfirmation = false);

@@ -6,5 +6,8 @@ public enum ResultCategory
     Calculator,
     File,
     Command,
-    Web
+    Web,
+    Clipboard,
+    Window,
+    Terminal
 }

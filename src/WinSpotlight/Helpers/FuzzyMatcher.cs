@@ -1,17 +1,23 @@
 using System;
+using System.Collections.Generic;
 
 namespace WinSpotlight.Helpers;
 
 /// <summary>
-/// Fast, allocation-free fuzzy string matcher tailored for desktop launchers.
-/// Rewards exact matches, prefixes, contiguous runs, acronym/word-boundary hits,
-/// and shorter target strings.
+/// Fast fuzzy string matcher returning both ranking score and exact matched character indices for UI highlighting.
 /// </summary>
 public static class FuzzyMatcher
 {
     public static bool TryMatch(string query, string target, out double score)
     {
+        return TryMatch(query, target, out score, out _);
+    }
+
+    public static bool TryMatch(string query, string target, out double score, out int[] matchedIndices)
+    {
         score = 0;
+        matchedIndices = [];
+
         if (string.IsNullOrWhiteSpace(query) || string.IsNullOrEmpty(target))
         {
             return false;
@@ -29,6 +35,7 @@ public static class FuzzyMatcher
         if (qSpan.Equals(tSpan, StringComparison.OrdinalIgnoreCase))
         {
             score = 1000.0;
+            matchedIndices = CreateRange(0, tSpan.Length);
             return true;
         }
 
@@ -36,6 +43,7 @@ public static class FuzzyMatcher
         if (tSpan.StartsWith(qSpan, StringComparison.OrdinalIgnoreCase))
         {
             score = 800.0 - Math.Min(150.0, (tSpan.Length - qSpan.Length) * 1.5);
+            matchedIndices = CreateRange(0, qSpan.Length);
             return true;
         }
 
@@ -46,15 +54,24 @@ public static class FuzzyMatcher
             bool atBoundary = containsIdx == 0 || IsWordBoundary(tSpan, containsIdx);
             double baseScore = atBoundary ? 680.0 : 560.0;
             score = baseScore - (containsIdx * 2.0) - Math.Min(120.0, (tSpan.Length - qSpan.Length) * 0.8);
+            matchedIndices = CreateRange(containsIdx, qSpan.Length);
             return true;
         }
 
-        // Subsequence fuzzy match (ignoring spaces in query for multi-word jumps like "vs code" -> "Visual Studio Code")
+        // Acronym / word-boundary match (e.g. "vsc" -> "Visual Studio Code", "wt" -> "Windows Terminal")
+        if (TryMatchWordBoundaries(qSpan, tSpan, out double acronymScore, out int[] acronymIndices))
+        {
+            score = acronymScore;
+            matchedIndices = acronymIndices;
+            return true;
+        }
+
+        // Subsequence fuzzy match
+        var hits = new List<int>(qSpan.Length);
         double fuzzyScore = 0;
         int qIdx = 0;
         int prevMatchIdx = -2;
         int consecutive = 0;
-        int matchedChars = 0;
 
         for (int tIdx = 0; tIdx < tSpan.Length && qIdx < qSpan.Length; tIdx++)
         {
@@ -70,7 +87,7 @@ public static class FuzzyMatcher
 
             if (char.ToUpperInvariant(qSpan[qIdx]) == char.ToUpperInvariant(tSpan[tIdx]))
             {
-                matchedChars++;
+                hits.Add(tIdx);
                 double charScore = 16.0;
 
                 if (tIdx == 0)
@@ -97,9 +114,7 @@ public static class FuzzyMatcher
                     }
                 }
 
-                // Prefer matches appearing earlier in the string
                 charScore -= Math.Min(10.0, tIdx * 0.25);
-
                 fuzzyScore += charScore;
                 prevMatchIdx = tIdx;
                 qIdx++;
@@ -111,15 +126,74 @@ public static class FuzzyMatcher
             qIdx++;
         }
 
-        if (qIdx < qSpan.Length || matchedChars == 0)
+        if (qIdx < qSpan.Length || hits.Count == 0)
         {
             return false;
         }
 
-        // Normalize and favor concise names slightly
-        double lengthPenalty = Math.Min(80.0, (tSpan.Length - matchedChars) * 0.9);
+        double lengthPenalty = Math.Min(80.0, (tSpan.Length - hits.Count) * 0.9);
         score = Math.Max(10.0, 220.0 + fuzzyScore - lengthPenalty);
+        matchedIndices = hits.ToArray();
         return true;
+    }
+
+    private static bool TryMatchWordBoundaries(
+        ReadOnlySpan<char> query,
+        ReadOnlySpan<char> target,
+        out double score,
+        out int[] matchedIndices)
+    {
+        score = 0;
+        matchedIndices = [];
+
+        var hits = new List<int>(query.Length);
+        int qIdx = 0;
+
+        for (int tIdx = 0; tIdx < target.Length && qIdx < query.Length; tIdx++)
+        {
+            while (qIdx < query.Length && char.IsWhiteSpace(query[qIdx]))
+            {
+                qIdx++;
+            }
+
+            if (qIdx >= query.Length)
+            {
+                break;
+            }
+
+            if ((tIdx == 0 || IsWordBoundary(target, tIdx)) &&
+                char.ToUpperInvariant(query[qIdx]) == char.ToUpperInvariant(target[tIdx]))
+            {
+                hits.Add(tIdx);
+                qIdx++;
+            }
+        }
+
+        while (qIdx < query.Length && char.IsWhiteSpace(query[qIdx]))
+        {
+            qIdx++;
+        }
+
+        if (qIdx < query.Length || hits.Count < 2)
+        {
+            return false;
+        }
+
+        double lengthPenalty = Math.Min(70.0, (target.Length - hits.Count) * 0.7);
+        score = 620.0 + (hits.Count * 22.0) - lengthPenalty;
+        matchedIndices = hits.ToArray();
+        return true;
+    }
+
+    private static int[] CreateRange(int start, int length)
+    {
+        var arr = new int[length];
+        for (int i = 0; i < length; i++)
+        {
+            arr[i] = start + i;
+        }
+
+        return arr;
     }
 
     private static bool IsWordBoundary(ReadOnlySpan<char> text, int index)
@@ -137,7 +211,6 @@ public static class FuzzyMatcher
             return true;
         }
 
-        // CamelCase transition (e.g., "PowerShell" -> 'S', "OneNote" -> 'N')
         return char.IsLower(prev) && char.IsUpper(curr);
     }
 

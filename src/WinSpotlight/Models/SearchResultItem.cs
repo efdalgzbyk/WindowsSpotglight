@@ -7,6 +7,7 @@ namespace WinSpotlight.Models;
 public sealed class SearchResultItem : ObservableObject
 {
     private ImageSource? _icon;
+    private bool _isArmedForConfirmation;
 
     public required string Id { get; init; }
     public required string Title { get; init; }
@@ -20,26 +21,50 @@ public sealed class SearchResultItem : ObservableObject
         ResultCategory.File => "File",
         ResultCategory.Command => "Command",
         ResultCategory.Web => "Web",
+        ResultCategory.Clipboard => "Clipboard",
+        ResultCategory.Window => "Window",
+        ResultCategory.Terminal => "Terminal",
         _ => string.Empty
     };
 
-    public string PrimaryActionHint => Category switch
+    public string PrimaryActionHint
     {
-        ResultCategory.App => "Launch",
-        ResultCategory.Calculator => "Copy",
-        ResultCategory.File => "Open",
-        ResultCategory.Command => "Execute",
-        ResultCategory.Web => "Search",
-        _ => "Open"
-    };
+        get
+        {
+            if (_isArmedForConfirmation)
+            {
+                return "Confirm";
+            }
+
+            return Category switch
+            {
+                ResultCategory.App => "Launch",
+                ResultCategory.Calculator => "Copy",
+                ResultCategory.File => "Open",
+                ResultCategory.Command => "Execute",
+                ResultCategory.Web => "Search",
+                ResultCategory.Clipboard => "Copy",
+                ResultCategory.Window => "Focus",
+                ResultCategory.Terminal => "Run",
+                _ => "Open"
+            };
+        }
+    }
 
     /// <summary>
-    /// Full file system path for apps and files (enables Ctrl+Enter reveal in Explorer).
+    /// Displayed subtitle; flips to a warning prompt when awaiting second-Enter confirmation.
+    /// </summary>
+    public string DisplaySubtitle => _isArmedForConfirmation
+        ? "Press Enter again to confirm this action, or Esc to cancel"
+        : Subtitle;
+
+    /// <summary>
+    /// Full file system path for apps and files (enables Ctrl+Enter reveal in Explorer and Ctrl+C copy).
     /// </summary>
     public string? FilePath { get; init; }
 
     /// <summary>
-    /// Path used by IconExtractorService when resolving uncached icons asynchronously.
+    /// Path or shell URI used by IconExtractorService when resolving uncached icons asynchronously.
     /// </summary>
     public string? IconPath { get; init; }
 
@@ -49,9 +74,21 @@ public sealed class SearchResultItem : ObservableObject
     public bool IsDirectory { get; init; }
 
     /// <summary>
-    /// Payload such as calculated result string, launch arguments, URL, or command key.
+    /// Payload such as calculated result string, launch arguments, URL, clipboard text, or command key.
     /// </summary>
     public string? Payload { get; init; }
+
+    /// <summary>
+    /// Text copied to clipboard when the user presses Ctrl+C on this item.
+    /// </summary>
+    public string? CopyableText => Category switch
+    {
+        ResultCategory.Calculator => Payload ?? Title,
+        ResultCategory.Clipboard => Payload ?? Title,
+        ResultCategory.Web => Payload ?? Title,
+        ResultCategory.Terminal => Payload ?? Title,
+        _ => FilePath ?? Payload ?? Title
+    };
 
     /// <summary>
     /// Optional working directory when launching an application.
@@ -69,6 +106,11 @@ public sealed class SearchResultItem : ObservableObject
     public string? GlyphPathData { get; init; }
 
     /// <summary>
+    /// Character indices within Title that matched the user's fuzzy query (for highlight rendering).
+    /// </summary>
+    public int[]? MatchIndices { get; init; }
+
+    /// <summary>
     /// Ranking score computed by fuzzy matcher and usage frequency.
     /// </summary>
     public double Score { get; init; }
@@ -76,12 +118,40 @@ public sealed class SearchResultItem : ObservableObject
     /// <summary>
     /// Indicates whether Ctrl+Enter can reveal this item in Windows File Explorer.
     /// </summary>
-    public bool CanRevealInExplorer => !string.IsNullOrWhiteSpace(FilePath);
+    public bool CanRevealInExplorer => !string.IsNullOrWhiteSpace(FilePath) && !FilePath.StartsWith("shell:", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Action executed on Enter. Returns true if the launcher window should hide.
+    /// Indicates whether Ctrl+Shift+Enter can execute this item elevated as Administrator.
+    /// </summary>
+    public bool CanRunAsAdmin => RunAsAdminAction is not null;
+
+    /// <summary>
+    /// Indicates whether destructive commands require a second Enter press before execution.
+    /// </summary>
+    public bool RequiresConfirmation { get; init; }
+
+    public bool IsArmedForConfirmation
+    {
+        get => _isArmedForConfirmation;
+        set
+        {
+            if (SetProperty(ref _isArmedForConfirmation, value))
+            {
+                OnPropertyChanged(nameof(DisplaySubtitle));
+                OnPropertyChanged(nameof(PrimaryActionHint));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Primary action executed on Enter.
     /// </summary>
     public Action? ExecuteAction { get; init; }
+
+    /// <summary>
+    /// Optional elevated action executed on Ctrl+Shift+Enter.
+    /// </summary>
+    public Action? RunAsAdminAction { get; init; }
 
     /// <summary>
     /// Native extracted icon (populated synchronously from cache or asynchronously on demand).

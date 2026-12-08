@@ -5,7 +5,7 @@ using WinSpotlight.Models;
 namespace WinSpotlight.Services;
 
 /// <summary>
-/// Handles quick web search prefixes (g, yt, gh) and fallback Google search actions.
+/// Handles configurable web search prefixes (default: g, yt, gh, wiki, tr) and Google fallback.
 /// </summary>
 public sealed class WebSearchService
 {
@@ -22,6 +22,13 @@ public sealed class WebSearchService
     private const string CodeGlyph =
         "M9.4,16.6 L4.8,12 L9.4,7.4 L8,6 L2,12 L8,18 L9.4,16.6 Z M14.6,16.6 L19.2,12 L14.6,7.4 L16,6 L22,12 L16,18 L14.6,16.6 Z";
 
+    private readonly SettingsService? _settingsService;
+
+    public WebSearchService(SettingsService? settingsService = null)
+    {
+        _settingsService = settingsService;
+    }
+
     public SearchResultItem? TryMatchPrefix(string query)
     {
         if (string.IsNullOrWhiteSpace(query))
@@ -36,41 +43,38 @@ public sealed class WebSearchService
             return null;
         }
 
-        string prefix = trimmed[..spaceIndex].ToLowerInvariant();
+        string prefix = trimmed[..spaceIndex].Trim();
         string term = trimmed[(spaceIndex + 1)..].Trim();
         if (string.IsNullOrWhiteSpace(term))
         {
             return null;
         }
 
-        return prefix switch
+        var shortcuts = _settingsService?.Current.WebShortcuts ?? AppSettings.CreateDefaultWebShortcuts();
+        foreach (WebShortcutEntry entry in shortcuts)
         {
-            "g" => CreateWebResult(
-                id: $"web:google:{term}",
-                title: $"Search Google for '{term}'",
-                subtitle: "google.com — Open in default browser",
-                url: $"https://www.google.com/search?q={Uri.EscapeDataString(term)}",
-                glyph: GlobeGlyph,
-                score: 9_500.0),
+            if (string.Equals(entry.Prefix?.Trim(), prefix, StringComparison.OrdinalIgnoreCase) &&
+                !string.IsNullOrWhiteSpace(entry.UrlTemplate))
+            {
+                string escaped = Uri.EscapeDataString(term);
+                string url = entry.UrlTemplate.Contains("{query}", StringComparison.OrdinalIgnoreCase)
+                    ? entry.UrlTemplate.Replace("{query}", escaped, StringComparison.OrdinalIgnoreCase)
+                    : entry.UrlTemplate + escaped;
 
-            "yt" => CreateWebResult(
-                id: $"web:youtube:{term}",
-                title: $"Search YouTube for '{term}'",
-                subtitle: "youtube.com — Open in default browser",
-                url: $"https://www.youtube.com/results?search_query={Uri.EscapeDataString(term)}",
-                glyph: PlayGlyph,
-                score: 9_500.0),
+                string host = ExtractHost(url);
+                string glyph = SelectGlyph(prefix);
 
-            "gh" => CreateWebResult(
-                id: $"web:github:{term}",
-                title: $"Search GitHub for '{term}'",
-                subtitle: "github.com — Open in default browser",
-                url: $"https://github.com/search?q={Uri.EscapeDataString(term)}",
-                glyph: CodeGlyph,
-                score: 9_500.0),
+                return CreateWebResult(
+                    id: $"web:{prefix.ToLowerInvariant()}:{term}",
+                    title: $"Search {entry.Name} for '{term}'",
+                    subtitle: $"{host} — Open in default browser",
+                    url: url,
+                    glyph: glyph,
+                    score: 9_500.0);
+            }
+        }
 
-            _ => null
-        };
+        return null;
     }
 
     public SearchResultItem CreateGoogleFallback(string query)
@@ -83,6 +87,23 @@ public sealed class WebSearchService
             url: $"https://www.google.com/search?q={Uri.EscapeDataString(term)}",
             glyph: GlobeGlyph,
             score: 100.0);
+    }
+
+    private static string SelectGlyph(string prefix)
+    {
+        return prefix.ToLowerInvariant() switch
+        {
+            "yt" => PlayGlyph,
+            "gh" => CodeGlyph,
+            _ => GlobeGlyph
+        };
+    }
+
+    private static string ExtractHost(string url)
+    {
+        return Uri.TryCreate(url, UriKind.Absolute, out Uri? uri)
+            ? uri.Host.Replace("www.", string.Empty, StringComparison.OrdinalIgnoreCase)
+            : "web";
     }
 
     private static SearchResultItem CreateWebResult(

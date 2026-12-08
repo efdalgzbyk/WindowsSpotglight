@@ -11,7 +11,7 @@ using WinSpotlight.Models;
 namespace WinSpotlight.Services;
 
 /// <summary>
-/// Asynchronously indexes Desktop, Documents, and Downloads and maintains live updates via FileSystemWatcher.
+/// Asynchronously indexes Desktop, Documents, Downloads, and custom user folders with live FileSystemWatcher updates.
 /// </summary>
 public sealed class FileIndexerService : IDisposable
 {
@@ -43,10 +43,16 @@ public sealed class FileIndexerService : IDisposable
         ".ds_store"
     };
 
+    private readonly SettingsService _settingsService;
     private readonly ConcurrentDictionary<string, IndexedFile> _files = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<FileSystemWatcher> _watchers = [];
     private readonly object _watcherLock = new();
     private bool _disposed;
+
+    public FileIndexerService(SettingsService settingsService)
+    {
+        _settingsService = settingsService;
+    }
 
     public int IndexedCount => _files.Count;
 
@@ -76,9 +82,9 @@ public sealed class FileIndexerService : IDisposable
         }, cancellationToken);
     }
 
-    private static List<string> GetIndexedRoots()
+    private List<string> GetIndexedRoots()
     {
-        var roots = new List<string>(3);
+        var roots = new List<string>(6);
 
         string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
         string documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
@@ -97,6 +103,11 @@ public sealed class FileIndexerService : IDisposable
         AddIfUnique(roots, documents);
         AddIfUnique(roots, downloads);
 
+        foreach (string custom in _settingsService.Current.CustomFolders)
+        {
+            AddIfUnique(roots, custom);
+        }
+
         return roots;
     }
 
@@ -107,10 +118,17 @@ public sealed class FileIndexerService : IDisposable
             return;
         }
 
-        string full = Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar);
-        if (!list.Any(existing => existing.Equals(full, StringComparison.OrdinalIgnoreCase)))
+        try
         {
-            list.Add(full);
+            string full = Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar);
+            if (!list.Any(existing => existing.Equals(full, StringComparison.OrdinalIgnoreCase)))
+            {
+                list.Add(full);
+            }
+        }
+        catch
+        {
+            // Skip invalid custom paths
         }
     }
 
@@ -194,7 +212,6 @@ public sealed class FileIndexerService : IDisposable
                 return false;
             }
 
-            // Skip Desktop .lnk shortcuts since AppIndexerService already indexes them as Apps
             string ext = Path.GetExtension(fullPath);
             if (ext.Equals(".lnk", StringComparison.OrdinalIgnoreCase) &&
                 string.Equals(
@@ -277,10 +294,7 @@ public sealed class FileIndexerService : IDisposable
             watcher.Created += (_, e) => OnFileCreated(e.FullPath, rootPath);
             watcher.Deleted += (_, e) => OnFileDeleted(e.FullPath);
             watcher.Renamed += (_, e) => OnFileRenamed(e.OldFullPath, e.FullPath, rootPath);
-            watcher.Error += (_, _) =>
-            {
-                // Buffer overflow or transient watcher error: safely ignore without crashing
-            };
+            watcher.Error += (_, _) => { };
 
             watcher.EnableRaisingEvents = true;
 
@@ -321,7 +335,6 @@ public sealed class FileIndexerService : IDisposable
     {
         _files.TryRemove(fullPath, out _);
 
-        // Also remove children if a directory was deleted
         string prefix = fullPath.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         foreach (string key in _files.Keys)
         {
@@ -351,7 +364,7 @@ public sealed class FileIndexerService : IDisposable
                 }
                 catch
                 {
-                    // Ignore disposal errors
+                    // Ignore
                 }
             }
 

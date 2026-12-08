@@ -9,4 +9,5 @@ public sealed record IndexedApp(
     string? WorkingDirectory,
     string? IconSourcePath,
     string? Description,
-    string SourceLocation);
+    string SourceLocation,
+    bool IsStoreApp = false);

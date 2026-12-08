@@ -10,9 +10,9 @@
     <RollForward>Major</RollForward>
     <AssemblyName>WinSpotlight</AssemblyName>
     <RootNamespace>WinSpotlight</RootNamespace>
-    <Version>1.0.0</Version>
+    <Version>2.0.0</Version>
     <Product>WinSpotlight</Product>
-    <Description>Fast, lightweight macOS Spotlight-style desktop launcher for Windows.</Description>
+    <Description>Fast, lightweight, customizable macOS Spotlight-style desktop launcher for Windows.</Description>
     <ApplicationIcon>..\..\assets\app.ico</ApplicationIcon>
   </PropertyGroup>
 

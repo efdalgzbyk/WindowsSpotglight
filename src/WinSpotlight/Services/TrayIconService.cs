@@ -13,22 +13,24 @@ public sealed class TrayIconService : IDisposable
 {
     private readonly Forms.NotifyIcon _notifyIcon;
     private readonly Forms.ContextMenuStrip _contextMenu;
+    private readonly Forms.ToolStripMenuItem _openItem;
     private readonly Icon _trayIcon;
     private bool _disposed;
 
     public event EventHandler? OpenRequested;
+    public event EventHandler? SettingsRequested;
     public event EventHandler? ReindexRequested;
     public event EventHandler? ExitRequested;
 
-    public TrayIconService()
+    public TrayIconService(string hotkeyDisplay = "Alt + Space")
     {
         _trayIcon = LoadAppIcon();
-        _contextMenu = BuildContextMenu();
+        (_contextMenu, _openItem) = BuildContextMenu(hotkeyDisplay);
 
         _notifyIcon = new Forms.NotifyIcon
         {
             Icon = _trayIcon,
-            Text = "WinSpotlight (Alt + Space)",
+            Text = $"WinSpotlight ({hotkeyDisplay})",
             Visible = true,
             ContextMenuStrip = _contextMenu
         };
@@ -50,6 +52,17 @@ public sealed class TrayIconService : IDisposable
         };
     }
 
+    public void UpdateHotkeyLabel(string hotkeyDisplay)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _openItem.ShortcutKeyDisplayString = hotkeyDisplay.Replace(" ", string.Empty);
+        _notifyIcon.Text = $"WinSpotlight ({hotkeyDisplay})";
+    }
+
     public void ShowBalloonTip(string title, string message)
     {
         if (_disposed)
@@ -60,7 +73,7 @@ public sealed class TrayIconService : IDisposable
         _notifyIcon.ShowBalloonTip(2000, title, message, Forms.ToolTipIcon.Info);
     }
 
-    private Forms.ContextMenuStrip BuildContextMenu()
+    private (Forms.ContextMenuStrip Menu, Forms.ToolStripMenuItem OpenItem) BuildContextMenu(string hotkeyDisplay)
     {
         var menu = new Forms.ContextMenuStrip
         {
@@ -73,10 +86,16 @@ public sealed class TrayIconService : IDisposable
 
         var openItem = new Forms.ToolStripMenuItem("Open Spotlight")
         {
-            ShortcutKeyDisplayString = "Alt+Space",
+            ShortcutKeyDisplayString = hotkeyDisplay.Replace(" ", string.Empty),
             ForeColor = Color.FromArgb(244, 244, 246)
         };
         openItem.Click += (_, _) => OpenRequested?.Invoke(this, EventArgs.Empty);
+
+        var settingsItem = new Forms.ToolStripMenuItem("Settings & Appearance...")
+        {
+            ForeColor = Color.FromArgb(244, 244, 246)
+        };
+        settingsItem.Click += (_, _) => SettingsRequested?.Invoke(this, EventArgs.Empty);
 
         var reindexItem = new Forms.ToolStripMenuItem("Re-index Apps")
         {
@@ -93,11 +112,12 @@ public sealed class TrayIconService : IDisposable
         exitItem.Click += (_, _) => ExitRequested?.Invoke(this, EventArgs.Empty);
 
         menu.Items.Add(openItem);
+        menu.Items.Add(settingsItem);
         menu.Items.Add(reindexItem);
         menu.Items.Add(separator);
         menu.Items.Add(exitItem);
 
-        return menu;
+        return (menu, openItem);
     }
 
     private static Icon LoadAppIcon()
@@ -114,7 +134,7 @@ public sealed class TrayIconService : IDisposable
         }
         catch
         {
-            // Fallback to executable icon or system icon
+            // Fallback
         }
 
         try

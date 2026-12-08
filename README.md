@@ -2,16 +2,18 @@
 
 # WinSpotlight
 
-**A fast, lightweight, macOS Spotlight-style desktop launcher for Windows built with C# (.NET 8.0) and WPF.**
+**A fast, lightweight, customizable macOS Spotlight-style desktop launcher for Windows built with C# (.NET 8.0) and WPF.**
 
+[![Version](https://img.shields.io/badge/Version-2.0.0-6366F1?style=flat-square)](./src/WinSpotlight/WinSpotlight.csproj)
 [![.NET 8.0](https://img.shields.io/badge/.NET-8.0-512BD4?style=flat-square&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
 [![WPF](https://img.shields.io/badge/UI-WPF%20(Windows)-0078D4?style=flat-square&logo=windows&logoColor=white)](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/)
+[![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero%203rd--Party-10B981?style=flat-square)](#tech-stack--architecture)
 [![License: MIT](https://img.shields.io/badge/License-MIT-22C55E?style=flat-square)](./LICENSE)
 [![Built with Antigravity](https://img.shields.io/badge/Built%20with-Antigravity-6366F1?style=flat-square)](https://antigravity.google/)
 
 <br />
 
-![WinSpotlight Preview](./assets/preview.png)
+![WinSpotlight v2 Preview](./assets/preview.png)
 
 </div>
 
@@ -19,45 +21,40 @@
 
 ## Overview
 
-**WinSpotlight** brings the speed, minimalism, and keyboard-first workflow of macOS Spotlight to Windows — without Electron bloat or heavy background processes. It runs quietly in the Windows System Tray, opens centered in the upper third of your screen in under 50ms via **`Alt + Space`**, and gives you instant access to installed apps, local files, live math & unit conversions, web searches, and system commands.
+**WinSpotlight** brings the speed, minimalism, and keyboard-first workflow of macOS Spotlight and Raycast to Windows — with **zero third-party NuGet dependencies** and strict RAM guardrails. It sits quietly in the Windows System Tray, opens centered on your active monitor in under 50ms via **`Alt + Space`** (customizable), and lets you launch desktop & Microsoft Store apps, switch open windows, search local files, calculate math/units/live currency, recall clipboard history, run quick terminal commands, and customize the search bar shape to match your taste.
 
 > **Note:** This project was **Built with Antigravity**.
 
 ---
 
-## Features
+## Features (v2.0)
 
-- **Instant Global Hotkey & System Tray Lifecycle**
-  - Registers global **`Alt + Space`** via Win32 `RegisterHotKey` (and cleanly unregisters on exit).
-  - Lives silently in the Windows System Tray (`NotifyIcon`) with a dark-styled context menu (**Open Spotlight**, **Re-index Apps**, **Exit**) and single-instance protection.
-  - Opens focused and ready to type in under 50ms; dismisses instantly on **`Esc`** or window focus loss (`Deactivated`).
+### Core Launcher & System Integration
+- **Global Hotkey & System Tray Lifecycle:** Configurable global hotkey (default `Alt + Space`) via Win32 `RegisterHotKey`, dark-styled `NotifyIcon` tray menu (*Open Spotlight*, *Settings & Appearance*, *Re-index Apps*, *Exit*), and single-instance mutex protection.
+- **Active Monitor Positioning:** Automatically opens centered in the upper third of whichever monitor currently holds your mouse cursor, with mixed-DPI awareness (`GetDpiForMonitor`).
+- **Desktop + Microsoft Store (UWP) App Launcher:** Indexes Start Menu and Desktop `.lnk`/`.exe` shortcuts via native COM `IShellLinkW`, plus **Microsoft Store / UWP apps** via `shell:AppsFolder`.
+- **Fuzzy Search with Match Highlighting & Frequency Ranking:** Scores Exact > Prefix > Substring > Acronym (`vsc` → **V**isual **S**tudio **C**ode) > Subsequence, highlights matched letters in your accent color, and learns from your launch frequency (`%LocalAppData%\WinSpotlight\usage.json`).
+- **RAM-Bounded High-Res Native Icons:** Extracts 48×48 frozen `BitmapSource` icons via `IShellItemImageFactory` into an LRU memory cache capped at 250 entries (~2.3 MB max).
 
-- **App Launcher, Native Icons & Fuzzy Ranking**
-  - Indexes applications from Common/User Start Menu folders and Desktop shortcuts (`.lnk`, `.exe`) via native COM `IShellLinkW`.
-  - Extracts crisp, high-resolution native Windows icons via `IShellItemImageFactory` (with `SHGetFileInfo` fallback) and caches frozen `BitmapSource` instances in memory.
-  - Ranks results using a fast subsequence fuzzy matcher (exact, prefix, word-boundary, acronym, and CamelCase aware) combined with launch frequency persisted locally in `%LocalAppData%\WinSpotlight\usage.json`.
+### Productivity Power Tools
+- **Instant Calculator, Unit Converter & Live Currency Converter:**
+  - Math: `(1450 * 0.18) + 250`, `sqrt(144)`, `25% of 400`, `200 + 15%`, `2^10`, trig/log functions.
+  - Units: `15 km to mile`, `100 cm to inch`, `72 f to c`, `1024 mb to gb`, mass, volume, speed, time, area.
+  - Live Currency: `100 usd to try`, `50 eur in usd`, `$100 to tl`, `€200 to gbp` — cached locally for 6 hours (`rates.json`) with offline fallback rates.
+- **Fast File & Folder Search:** Asynchronously indexes `Desktop`, `Documents`, `Downloads`, plus any custom folders added in Settings, kept live via `FileSystemWatcher`.
+- **Clipboard History (`/clip`):** Zero-polling Win32 `AddClipboardFormatListener` capturing up to 50 text items (4 KB cap each) searchable via `/clip <filter>` and clearable via `/clip clear`.
+- **Open Window Switcher (`w ` & Global Search):** On-demand Win32 `EnumWindows` + DWM cloaked-frame filtering to jump directly to any open or minimized window.
+- **Quick Terminal Runner (`>`):** Type `> ipconfig` or `> ping google.com` to run commands in Windows Terminal (`wt.exe`) or PowerShell (`Ctrl + Shift + Enter` for Administrator).
+- **Double-Enter Safety Confirmation:** Destructive system commands (`/restart`, `/shutdown`, `/trash`) arm on the first `Enter` and execute only on a second `Enter` confirmation.
+- **Customizable Web Search Shortcuts:** Built-in `g`, `yt`, `gh`, `wiki`, `tr` prefixes plus user-defined shortcuts and automatic Google fallback when no local matches exist.
 
-- **Instant Calculator & Unit Converter**
-  - Evaluates live mathematical expressions as you type using a built-in recursive-descent parser:
-    - Arithmetic & grouping: `(1450 * 0.18) + 250`, `2^10`, `10 % 3`
-    - Functions & constants: `sqrt(144)`, `sin(pi/2)`, `log(1000)`, `abs(-42)`, `pow(2, 8)`
-    - Percentages: `25% of 400`, `200 + 15%`, `200 - 15%`
-  - Converts common units on the fly:
-    - Length (`15 km to mile`, `100 cm to inch`), Temperature (`72 f to c`, `100 c to f`), Mass (`5 kg to lbs`), Data (`1024 mb to gb`), Volume, Speed, Time, and Area.
-  - Surfaces the live result as the top item; press **`Enter`** to copy the result straight to your clipboard.
+### Personalization Studio (`/settings` or `Ctrl + ,`)
+- **Search Bar Shape Presets:** Switch between **Spotlight** (14px), **Pill** (28px capsule), **Sharp** (4px minimal), **Compact** (slim), and **Wide** (developer), or fine-tune corner radius, width, height, and opacity with live sliders.
+- **Themes, Accents & Windows 11 Acrylic Blur:** Choose **Midnight Dark**, **Obsidian**, **Nord Slate**, or **Frosted Light**, pick from 6 accent colors, and toggle real Win32 **Acrylic frosted glass blur** clipped cleanly to your custom corner radius.
 
-- **Fast File & Folder Search**
-  - Asynchronously indexes `Desktop`, `Documents`, and `Downloads` in the background (ignoring heavy build/VCS folders such as `.git`, `node_modules`, `bin`, and `obj`).
-  - Keeps the index live in real time using `FileSystemWatcher`.
-  - Press **`Enter`** to open with the default app, or **`Ctrl + Enter`** to reveal and highlight the file in Windows File Explorer (`explorer.exe /select`).
-
-- **Quick Web Search & System Commands**
-  - Jump directly into Google (`g <query>`), YouTube (`yt <query>`), or GitHub (`gh <query>`), with an automatic **"Search Google for '\<query\>'"** fallback whenever no local items match.
-  - Execute built-in power and maintenance actions with `/` slash commands (`/lock`, `/sleep`, `/restart`, `/shutdown`, `/trash`).
-
-- **Dark Glassmorphic UI**
-  - Borderless floating dark card (`#1E1E22` with subtle opacity, `1px` `#33333A` border, `14px` corner radius, and soft drop shadow).
-  - Compact single search bar that dynamically expands downward only when results are present (up to 8 visible items) with color-coded category badges (`App`, `Calculator`, `File`, `Command`, `Web`) and contextual keyboard hints.
+<div align="center">
+  <img src="./assets/settings-preview.png" alt="WinSpotlight Personalization Studio" width="760" />
+</div>
 
 ---
 
@@ -65,87 +62,37 @@
 
 | Shortcut | Action |
 | :--- | :--- |
-| **`Alt + Space`** | Toggle WinSpotlight from anywhere in Windows |
-| **`↑`** / **`↓`** | Navigate up and down through search results |
-| **`Enter`** | Launch app, open file, copy calculator result, run command, or open web search |
-| **`Ctrl + Enter`** | Reveal selected file or application in Windows File Explorer |
+| **`Alt + Space`** *(configurable)* | Toggle WinSpotlight on the active monitor |
+| **`↑`** / **`↓`** | Navigate through search results |
+| **`Enter`** | Launch app, open file, focus window, copy calc/clipboard result, or run command |
+| **`Ctrl + Enter`** | Reveal selected file or application in Windows File Explorer (`explorer.exe /select`) |
+| **`Ctrl + Shift + Enter`** | Run selected desktop app or terminal command as **Administrator** |
+| **`Ctrl + C`** | Copy selected item's path, URL, or result directly to the clipboard |
+| **`Ctrl + ,`** | Open the **Settings & Personalization** window |
 | **`Esc`** | Immediately hide WinSpotlight |
 
-### Quick Prefixes & System Commands
+### Prefixes & Built-in Commands
 
 | Input | Description | Category |
 | :--- | :--- | :--- |
-| `g <query>` | Search Google in your default browser | `Web` |
-| `yt <query>` | Search YouTube in your default browser | `Web` |
-| `gh <query>` | Search GitHub repositories and code | `Web` |
-| `/lock` | Lock the Windows workstation | `Command` |
-| `/sleep` | Put the PC into low-power sleep mode | `Command` |
-| `/restart` | Restart Windows immediately | `Command` |
-| `/shutdown` | Shut down Windows immediately | `Command` |
-| `/trash` | Empty the Windows Recycle Bin | `Command` |
+| `> <command>` | Run shell command in Windows Terminal / PowerShell | `Terminal` |
+| `w <query>` | List or filter currently open desktop windows | `Window` |
+| `/clip [filter]` | Search saved clipboard history (`/clip clear` to wipe) | `Clipboard` |
+| `/settings` | Open Preferences & Search Bar Appearance Studio | `Command` |
+| `/lock` · `/sleep` | Lock workstation or put PC to sleep | `Command` |
+| `/restart` · `/shutdown` · `/trash` | Restart, shut down, or empty Recycle Bin *(double-Enter confirmed)* | `Command` |
+| `g` · `yt` · `gh` · `wiki` · `tr <query>` | Quick web search *(editable in Settings)* | `Web` |
 
 ---
 
 ## Tech Stack & Architecture
 
-- **Runtime & UI:** C#, .NET 8.0 (`net8.0-windows`), WPF, `System.Windows.Forms.NotifyIcon`
-- **Dependencies:** **Zero third-party NuGet packages** — pure .NET BCL + native Win32/COM interop for minimal memory footprint and fast cold startup.
-- **Pattern:** Clean MVVM architecture separating Views, ViewModels, Models, Services, and Helpers.
-- **Native Windows APIs:**
-  - `user32.dll` (`RegisterHotKey`, `UnregisterHotKey`, `SetForegroundWindow`, `LockWorkStation`)
-  - `shell32.dll` (`IShellItemImageFactory`, `SHGetFileInfo`, `SHGetKnownFolderPath`, `SHEmptyRecycleBinW`)
-  - `powrprof.dll` (`SetSuspendState`)
-  - COM `IShellLinkW` / `IPersistFile` for zero-dependency `.lnk` shortcut resolution
+- **Stack:** C#, .NET 8.0 (`net8.0-windows`), WPF, `System.Windows.Forms.NotifyIcon`, zero third-party NuGet packages.
+- **Native Win32 / COM APIs:** `RegisterHotKey`, `AddClipboardFormatListener`, `EnumWindows`, `DwmGetWindowAttribute`, `SetWindowCompositionAttribute`, `CreateRoundRectRgn`, `GetDpiForMonitor`, `IShellLinkW`, `IShellItem` (`FOLDERID_AppsFolder`), and `IShellItemImageFactory`.
 
-### Project Structure
-
-```text
-WinSpotlight/
-├── assets/
-│   ├── app.ico                          # Multi-resolution app & system tray icon
-│   └── preview.png                      # README UI preview screenshot
-├── src/
-│   └── WinSpotlight/
-│       ├── Helpers/
-│       │   ├── Converters.cs            # WPF value converters (visibility & badge brushes)
-│       │   ├── FuzzyMatcher.cs          # Subsequence & word-boundary fuzzy scorer
-│       │   ├── NativeMethods.cs         # Win32 & Shell P/Invoke declarations
-│       │   ├── ObservableObject.cs      # Lightweight INotifyPropertyChanged base
-│       │   ├── RelayCommand.cs          # Lightweight ICommand implementation
-│       │   └── ShellLinkResolver.cs     # Native COM IShellLinkW shortcut resolver
-│       ├── Models/
-│       │   ├── IndexedApp.cs
-│       │   ├── IndexedFile.cs
-│       │   ├── ResultCategory.cs
-│       │   ├── SearchResultItem.cs
-│       │   ├── SystemCommandDefinition.cs
-│       │   └── UsageEntry.cs
-│       ├── Resources/
-│       │   └── Styles.xaml              # Dark glassmorphic styles & slim scrollbar
-│       ├── Services/
-│       │   ├── AppIndexerService.cs     # Start Menu & Desktop app indexer
-│       │   ├── CalculatorService.cs     # Recursive-descent math & unit converter
-│       │   ├── FileIndexerService.cs    # Async file indexer + FileSystemWatcher
-│       │   ├── GlobalHotkeyService.cs   # Win32 Alt+Space global hotkey hook
-│       │   ├── IconExtractorService.cs  # High-res shell icon extractor + cache
-│       │   ├── SearchOrchestratorService.cs
-│       │   ├── SystemCommandService.cs  # /lock, /sleep, /restart, /shutdown, /trash
-│       │   ├── TrayIconService.cs       # System tray NotifyIcon & dark menu
-│       │   ├── UsageTrackerService.cs   # Local JSON frequency persistence
-│       │   └── WebSearchService.cs      # g/yt/gh prefixes & Google fallback
-│       ├── ViewModels/
-│       │   └── MainViewModel.cs         # Search state, selection, async icon hydration
-│       ├── Views/
-│       │   ├── MainWindow.xaml          # Borderless glassmorphic spotlight card
-│       │   └── MainWindow.xaml.cs       # Positioning, focus lifecycle & keyboard nav
-│       ├── App.xaml
-│       ├── App.xaml.cs                  # Single-instance mutex, DI & lifecycle cleanup
-│       └── WinSpotlight.csproj
-├── .gitignore
-├── LICENSE
-├── README.md
-└── WinSpotlight.sln
-```
+<div align="center">
+  <img src="./assets/architecture.png" alt="WinSpotlight v2.0 Architecture" />
+</div>
 
 ---
 
@@ -154,28 +101,28 @@ WinSpotlight/
 ### Prerequisites
 
 - **Windows 10** (1903+) or **Windows 11**
-- **[.NET 8.0 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)** (or newer, with .NET Desktop Runtime)
+- **[.NET 8.0 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)** (only needed for building from source or running the portable `.exe`)
 
-### Build & Run
+### Build & Run from Source
 
 ```powershell
-# 1. Clone the repository
 git clone https://github.com/<your-username>/WinSpotlight.git
 cd WinSpotlight
-
-# 2. Build the solution
 dotnet build
-
-# 3. Run WinSpotlight
 dotnet run --project src/WinSpotlight
 ```
 
-WinSpotlight starts quietly in your **System Tray** — press **`Alt + Space`** at any time to summon the search bar.
+### Build Single-File `.exe` Releases
 
-### Publish a Release Build
+Run the included release script to produce ready-to-run single-file `.exe` binaries in `.\publish\`:
 
 ```powershell
-dotnet publish src/WinSpotlight/WinSpotlight.csproj -c Release -r win-x64 --self-contained false
+# Builds BOTH portable (~0.5 MB) and standalone self-contained (~68 MB) .exe files
+.\scripts\build-release.ps1
+
+# Or build only one mode:
+.\scripts\build-release.ps1 -Mode Portable
+.\scripts\build-release.ps1 -Mode Standalone
 ```
 
 ---

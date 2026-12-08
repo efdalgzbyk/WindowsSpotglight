@@ -1,0 +1,532 @@
+<Window x:Class="WinSpotlight.Views.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="WinSpotlight — Settings &amp; Personalization"
+        Width="860"
+        Height="640"
+        MinWidth="760"
+        MinHeight="560"
+        WindowStartupLocation="CenterScreen"
+        Background="#141418"
+        Foreground="#F4F4F6"
+        FontFamily="Segoe UI Variable Text, Segoe UI"
+        UseLayoutRounding="True"
+        TextOptions.TextFormattingMode="Display">
+
+    <Window.Resources>
+        <Style x:Key="NavItemButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="#A1A1AA" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Padding" Value="14,10" />
+            <Setter Property="Margin" Value="0,2" />
+            <Setter Property="FontSize" Value="13.5" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="8"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#22222B" />
+                                <Setter Property="Foreground" Value="#F4F4F6" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SectionTitleStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="#F4F4F6" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+
+        <Style x:Key="FieldLabelStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Foreground" Value="#A1A1AA" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <Style x:Key="PresetChipStyle" TargetType="Button">
+            <Setter Property="Background" Value="#1E1E26" />
+            <Setter Property="Foreground" Value="#E4E4EA" />
+            <Setter Property="BorderBrush" Value="#32323E" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="14,8" />
+            <Setter Property="Margin" Value="0,0,8,8" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="8"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#2A2A36" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#6366F1" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="DarkCheckBoxStyle" TargetType="CheckBox">
+            <Setter Property="Foreground" Value="#E4E4EA" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Margin" Value="0,6" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="210" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Left Navigation Sidebar -->
+            <Border Grid.Column="0"
+                    Background="#101014"
+                    BorderBrush="#25252E"
+                    BorderThickness="0,0,1,0"
+                    Padding="14,18">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Margin="6,0,0,22">
+                        <TextBlock Text="WinSpotlight"
+                                   FontSize="17"
+                                   FontWeight="Bold"
+                                   Foreground="#F4F4F6" />
+                        <TextBlock Text="v2.0 Personalization"
+                                   FontSize="11.5"
+                                   Foreground="#71717F"
+                                   Margin="0,2,0,0" />
+                    </StackPanel>
+
+                    <StackPanel DockPanel.Dock="Top">
+                        <Button Content="Appearance &amp; Shape"
+                                Command="{Binding SelectTabCommand}"
+                                CommandParameter="Appearance">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource NavItemButtonStyle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsAppearanceTab}" Value="True">
+                                            <Setter Property="Background" Value="#242430" />
+                                            <Setter Property="Foreground" Value="#FFFFFF" />
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <Button Content="General &amp; Hotkey"
+                                Command="{Binding SelectTabCommand}"
+                                CommandParameter="General">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource NavItemButtonStyle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsGeneralTab}" Value="True">
+                                            <Setter Property="Background" Value="#242430" />
+                                            <Setter Property="Foreground" Value="#FFFFFF" />
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <Button Content="Folders &amp; Indexing"
+                                Command="{Binding SelectTabCommand}"
+                                CommandParameter="Folders">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource NavItemButtonStyle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsFoldersTab}" Value="True">
+                                            <Setter Property="Background" Value="#242430" />
+                                            <Setter Property="Foreground" Value="#FFFFFF" />
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <Button Content="Web Shortcuts"
+                                Command="{Binding SelectTabCommand}"
+                                CommandParameter="Web">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource NavItemButtonStyle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsWebTab}" Value="True">
+                                            <Setter Property="Background" Value="#242430" />
+                                            <Setter Property="Foreground" Value="#FFFFFF" />
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- Right Tab Content -->
+            <ScrollViewer Grid.Column="1"
+                          VerticalScrollBarVisibility="Auto"
+                          Padding="26,22">
+                <Grid>
+                    <!-- TAB 1: APPEARANCE & SHAPE -->
+                    <StackPanel Visibility="{Binding IsAppearanceTab, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="Appearance &amp; Search Bar Shape"
+                                   FontSize="20"
+                                   FontWeight="Bold"
+                                   Foreground="#F4F4F6"
+                                   Margin="0,0,0,4" />
+                        <TextBlock Text="Pick a shape preset, theme, and accent color — changes preview live below."
+                                   Foreground="#8E8E98"
+                                   FontSize="12.5"
+                                   Margin="0,0,0,16" />
+
+                        <!-- Live Interactive Mini Search Bar Preview -->
+                        <Border CornerRadius="12"
+                                Padding="22,18"
+                                Margin="0,0,0,20"
+                                BorderBrush="#262632"
+                                BorderThickness="1">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                    <GradientStop Color="#121626" Offset="0" />
+                                    <GradientStop Color="#1B1F36" Offset="0.5" />
+                                    <GradientStop Color="#101B29" Offset="1" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+
+                            <Border Background="{Binding PreviewCardBackground}"
+                                    BorderBrush="{Binding PreviewCardBorder}"
+                                    BorderThickness="1"
+                                    CornerRadius="{Binding PreviewCornerRadius}"
+                                    MaxWidth="520"
+                                    HorizontalAlignment="Stretch">
+                                <StackPanel>
+                                    <Grid Height="{Binding SearchBarHeight}" Margin="16,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Path Grid.Column="0"
+                                              Data="M15.5,14 H14.71 L14.43,13.73 A6.471,6.471 0 0,0 16,9.5 A6.5,6.5 0 1,0 9.5,16 A6.471,6.471 0 0,0 13.73,14.43 L14,14.71 V15.5 L19,20.49 L20.49,19 L15.5,14 Z M9.5,14 A4.5,4.5 0 1,1 14,9.5 A4.494,4.494 0 0,1 9.5,14 Z"
+                                              Fill="{Binding PreviewSecondaryText}"
+                                              Width="16" Height="16" Stretch="Uniform"
+                                              Margin="0,0,10,0" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1"
+                                                   Text="100 usd to try"
+                                                   Foreground="{Binding PreviewPrimaryText}"
+                                                   FontSize="15"
+                                                   VerticalAlignment="Center" />
+                                        <Border Grid.Column="2"
+                                                Background="#22FFFFFF"
+                                                CornerRadius="5"
+                                                Padding="6,2"
+                                                VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding ShapePreset}"
+                                                       Foreground="{Binding PreviewAccentBrush}"
+                                                       FontSize="10.5"
+                                                       FontWeight="SemiBold" />
+                                        </Border>
+                                    </Grid>
+                                    <Border Height="1" Background="{Binding PreviewCardBorder}" Opacity="0.6" />
+                                    <Border Margin="8,6,8,8"
+                                            Padding="10,8"
+                                            CornerRadius="7"
+                                            Background="{Binding PreviewSelectedRow}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border Grid.Column="0" Width="3" Height="18" CornerRadius="1.5"
+                                                    Background="{Binding PreviewAccentBrush}" Margin="0,0,10,0" />
+                                            <StackPanel Grid.Column="1">
+                                                <TextBlock Text="3,550.00 TRY"
+                                                           Foreground="{Binding PreviewPrimaryText}"
+                                                           FontWeight="SemiBold" FontSize="13" />
+                                                <TextBlock Text="100 USD = 3,550.00 TRY — Press Enter to copy"
+                                                           Foreground="{Binding PreviewSecondaryText}"
+                                                           FontSize="10.5" />
+                                            </StackPanel>
+                                            <Border Grid.Column="2" Background="#18332B" CornerRadius="5" Padding="7,2" VerticalAlignment="Center">
+                                                <TextBlock Text="Calculator" Foreground="#34D399" FontSize="10" FontWeight="SemiBold" />
+                                            </Border>
+                                        </Grid>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+                        </Border>
+
+                        <!-- Search Bar Shape Presets -->
+                        <TextBlock Text="Search Bar Shape Preset" Style="{StaticResource SectionTitleStyle}" />
+                        <WrapPanel Margin="0,0,0,12">
+                            <Button Content="Spotlight (Classic)" Command="{Binding ApplyShapePresetCommand}" CommandParameter="Spotlight" Style="{StaticResource PresetChipStyle}" />
+                            <Button Content="Pill (Capsule 28px)" Command="{Binding ApplyShapePresetCommand}" CommandParameter="Pill" Style="{StaticResource PresetChipStyle}" />
+                            <Button Content="Sharp (Minimal 4px)" Command="{Binding ApplyShapePresetCommand}" CommandParameter="Sharp" Style="{StaticResource PresetChipStyle}" />
+                            <Button Content="Compact (Slim)" Command="{Binding ApplyShapePresetCommand}" CommandParameter="Compact" Style="{StaticResource PresetChipStyle}" />
+                            <Button Content="Wide (Developer)" Command="{Binding ApplyShapePresetCommand}" CommandParameter="Wide" Style="{StaticResource PresetChipStyle}" />
+                        </WrapPanel>
+
+                        <!-- Theme Presets -->
+                        <TextBlock Text="Color Theme" Style="{StaticResource SectionTitleStyle}" />
+                        <WrapPanel Margin="0,0,0,12">
+                            <Button Content="Midnight Dark" Command="{Binding SelectThemeCommand}" CommandParameter="Midnight" Style="{StaticResource PresetChipStyle}" />
+                            <Button Content="Obsidian" Command="{Binding SelectThemeCommand}" CommandParameter="Obsidian" Style="{StaticResource PresetChipStyle}" />
+                            <Button Content="Nord Slate" Command="{Binding SelectThemeCommand}" CommandParameter="Nord" Style="{StaticResource PresetChipStyle}" />
+                            <Button Content="Frosted Light" Command="{Binding SelectThemeCommand}" CommandParameter="Light" Style="{StaticResource PresetChipStyle}" />
+                        </WrapPanel>
+
+                        <!-- Accent Swatches -->
+                        <TextBlock Text="Accent Color" Style="{StaticResource SectionTitleStyle}" />
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,18">
+                            <Button Width="30" Height="30" Margin="0,0,10,0" Cursor="Hand" Command="{Binding SelectAccentCommand}" CommandParameter="#6366F1" ToolTip="Indigo">
+                                <Button.Template><ControlTemplate TargetType="Button"><Border Background="#6366F1" CornerRadius="15" BorderBrush="#FFFFFF" BorderThickness="1.5" /></ControlTemplate></Button.Template>
+                            </Button>
+                            <Button Width="30" Height="30" Margin="0,0,10,0" Cursor="Hand" Command="{Binding SelectAccentCommand}" CommandParameter="#38BDF8" ToolTip="Sky Blue">
+                                <Button.Template><ControlTemplate TargetType="Button"><Border Background="#38BDF8" CornerRadius="15" BorderBrush="#FFFFFF" BorderThickness="1.5" /></ControlTemplate></Button.Template>
+                            </Button>
+                            <Button Width="30" Height="30" Margin="0,0,10,0" Cursor="Hand" Command="{Binding SelectAccentCommand}" CommandParameter="#10B981" ToolTip="Emerald">
+                                <Button.Template><ControlTemplate TargetType="Button"><Border Background="#10B981" CornerRadius="15" BorderBrush="#FFFFFF" BorderThickness="1.5" /></ControlTemplate></Button.Template>
+                            </Button>
+                            <Button Width="30" Height="30" Margin="0,0,10,0" Cursor="Hand" Command="{Binding SelectAccentCommand}" CommandParameter="#F43F5E" ToolTip="Rose">
+                                <Button.Template><ControlTemplate TargetType="Button"><Border Background="#F43F5E" CornerRadius="15" BorderBrush="#FFFFFF" BorderThickness="1.5" /></ControlTemplate></Button.Template>
+                            </Button>
+                            <Button Width="30" Height="30" Margin="0,0,10,0" Cursor="Hand" Command="{Binding SelectAccentCommand}" CommandParameter="#F59E0B" ToolTip="Amber">
+                                <Button.Template><ControlTemplate TargetType="Button"><Border Background="#F59E0B" CornerRadius="15" BorderBrush="#FFFFFF" BorderThickness="1.5" /></ControlTemplate></Button.Template>
+                            </Button>
+                            <Button Width="30" Height="30" Margin="0,0,10,0" Cursor="Hand" Command="{Binding SelectAccentCommand}" CommandParameter="#A855F7" ToolTip="Violet">
+                                <Button.Template><ControlTemplate TargetType="Button"><Border Background="#A855F7" CornerRadius="15" BorderBrush="#FFFFFF" BorderThickness="1.5" /></ControlTemplate></Button.Template>
+                            </Button>
+                        </StackPanel>
+
+                        <!-- Fine-Tune Geometry Sliders -->
+                        <TextBlock Text="Fine-Tune Dimensions" Style="{StaticResource SectionTitleStyle}" />
+                        <Grid Margin="0,0,0,16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="150" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="64" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="34" />
+                                <RowDefinition Height="34" />
+                                <RowDefinition Height="34" />
+                                <RowDefinition Height="34" />
+                            </Grid.RowDefinitions>
+
+                            <TextBlock Grid.Row="0" Grid.Column="0" Text="Corner Radius" Style="{StaticResource FieldLabelStyle}" />
+                            <Slider Grid.Row="0" Grid.Column="1" Minimum="0" Maximum="32" Value="{Binding CornerRadius}" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center" />
+                            <TextBlock Grid.Row="0" Grid.Column="2" Text="{Binding CornerRadiusLabel}" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="#E4E4EA" />
+
+                            <TextBlock Grid.Row="1" Grid.Column="0" Text="Search Bar Width" Style="{StaticResource FieldLabelStyle}" />
+                            <Slider Grid.Row="1" Grid.Column="1" Minimum="500" Maximum="860" Value="{Binding CardWidth}" TickFrequency="10" IsSnapToTickEnabled="True" VerticalAlignment="Center" />
+                            <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding CardWidthLabel}" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="#E4E4EA" />
+
+                            <TextBlock Grid.Row="2" Grid.Column="0" Text="Search Bar Height" Style="{StaticResource FieldLabelStyle}" />
+                            <Slider Grid.Row="2" Grid.Column="1" Minimum="46" Maximum="74" Value="{Binding SearchBarHeight}" TickFrequency="2" IsSnapToTickEnabled="True" VerticalAlignment="Center" />
+                            <TextBlock Grid.Row="2" Grid.Column="2" Text="{Binding SearchBarHeightLabel}" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="#E4E4EA" />
+
+                            <TextBlock Grid.Row="3" Grid.Column="0" Text="Card Opacity" Style="{StaticResource FieldLabelStyle}" />
+                            <Slider Grid.Row="3" Grid.Column="1" Minimum="0.60" Maximum="1.00" Value="{Binding BackgroundOpacity}" TickFrequency="0.02" IsSnapToTickEnabled="True" VerticalAlignment="Center" />
+                            <TextBlock Grid.Row="3" Grid.Column="2" Text="{Binding OpacityLabel}" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="#E4E4EA" />
+                        </Grid>
+
+                        <!-- Visual Effect Toggles -->
+                        <TextBlock Text="Visual Effects &amp; Behavior" Style="{StaticResource SectionTitleStyle}" />
+                        <CheckBox Content="Enable Windows 11 Acrylic Frosted Glass Blur (DWM)" IsChecked="{Binding EnableAcrylicBlur}" Style="{StaticResource DarkCheckBoxStyle}" />
+                        <CheckBox Content="Smooth slide-in &amp; fade entrance animation" IsChecked="{Binding EnableOpenAnimation}" Style="{StaticResource DarkCheckBoxStyle}" />
+                        <CheckBox Content="Highlight fuzzy-matched letters in results" IsChecked="{Binding HighlightMatches}" Style="{StaticResource DarkCheckBoxStyle}" />
+                        <CheckBox Content="Show keyboard shortcut hints footer" IsChecked="{Binding ShowFooterHints}" Style="{StaticResource DarkCheckBoxStyle}" />
+                        <CheckBox Content="Open centered on the active monitor (cursor screen)" IsChecked="{Binding OpenOnActiveMonitor}" Style="{StaticResource DarkCheckBoxStyle}" />
+                    </StackPanel>
+
+                    <!-- TAB 2: GENERAL & HOTKEY -->
+                    <StackPanel Visibility="{Binding IsGeneralTab, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="General &amp; Global Hotkey" FontSize="20" FontWeight="Bold" Foreground="#F4F4F6" Margin="0,0,0,4" />
+                        <TextBlock Text="Configure how WinSpotlight launches, wakes up, and which modules stay active." Foreground="#8E8E98" FontSize="12.5" Margin="0,0,0,20" />
+
+                        <TextBlock Text="Global Shortcut" Style="{StaticResource SectionTitleStyle}" />
+                        <Border Background="#1B1B22" BorderBrush="#2C2C38" BorderThickness="1" CornerRadius="10" Padding="16" Margin="0,0,0,20">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                                    <CheckBox Content="Alt" IsChecked="{Binding ModAlt}" Margin="0,0,16,0" Foreground="#F4F4F6" />
+                                    <CheckBox Content="Ctrl" IsChecked="{Binding ModCtrl}" Margin="0,0,16,0" Foreground="#F4F4F6" />
+                                    <CheckBox Content="Shift" IsChecked="{Binding ModShift}" Margin="0,0,16,0" Foreground="#F4F4F6" />
+                                    <CheckBox Content="Win" IsChecked="{Binding ModWin}" Margin="0,0,18,0" Foreground="#F4F4F6" />
+                                    <ComboBox Width="110"
+                                              ItemsSource="{Binding HotkeyKeys}"
+                                              SelectedItem="{Binding SelectedHotkeyKey}"
+                                              DisplayMemberPath="Label" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="Active Shortcut: " Foreground="#8E8E98" VerticalAlignment="Center" />
+                                    <Border Background="#262632" BorderBrush="#3E3E4E" BorderThickness="1" CornerRadius="5" Padding="8,3">
+                                        <TextBlock Text="{Binding HotkeyPreviewText}" Foreground="#A5B4FC" FontWeight="SemiBold" />
+                                    </Border>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="Startup &amp; Display" Style="{StaticResource SectionTitleStyle}" />
+                        <CheckBox Content="Launch WinSpotlight automatically when Windows starts" IsChecked="{Binding StartWithWindows}" Style="{StaticResource DarkCheckBoxStyle}" />
+
+                        <Grid Margin="0,10,0,20">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="170" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="48" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="Max Visible Results" Style="{StaticResource FieldLabelStyle}" />
+                            <Slider Grid.Column="1" Minimum="5" Maximum="12" Value="{Binding MaxVisibleResults}" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="2" Text="{Binding MaxVisibleResults}" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="#E4E4EA" />
+                        </Grid>
+
+                        <TextBlock Text="v2 Productivity Modules" Style="{StaticResource SectionTitleStyle}" />
+                        <CheckBox Content="Index Microsoft Store &amp; UWP applications (shell:AppsFolder)" IsChecked="{Binding IndexUwpApps}" Style="{StaticResource DarkCheckBoxStyle}" />
+                        <CheckBox Content="Enable Clipboard History (/clip — max 50 items, RAM-capped)" IsChecked="{Binding EnableClipboardHistory}" Style="{StaticResource DarkCheckBoxStyle}" />
+                        <CheckBox Content="Enable Open Window Switcher (w &lt;query&gt; and global matches)" IsChecked="{Binding EnableWindowSwitcher}" Style="{StaticResource DarkCheckBoxStyle}" />
+                        <CheckBox Content="Enable Live Currency Converter (100 usd to try — 6h disk cache)" IsChecked="{Binding EnableLiveCurrency}" Style="{StaticResource DarkCheckBoxStyle}" />
+
+                        <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                            <Button Content="Clear Clipboard History" Command="{Binding ClearClipboardCommand}" Style="{StaticResource SettingsSecondaryButtonStyle}" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- TAB 3: FOLDERS & INDEXING -->
+                    <StackPanel Visibility="{Binding IsFoldersTab, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="Folders &amp; Indexing" FontSize="20" FontWeight="Bold" Foreground="#F4F4F6" Margin="0,0,0,4" />
+                        <TextBlock Text="Desktop, Documents, and Downloads are indexed automatically. Add extra directories below." Foreground="#8E8E98" FontSize="12.5" Margin="0,0,0,18" />
+
+                        <TextBlock Text="Built-in Indexed Locations" Style="{StaticResource SectionTitleStyle}" />
+                        <Border Background="#1B1B22" BorderBrush="#2C2C38" BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,0,0,18">
+                            <StackPanel>
+                                <TextBlock Text="• Start Menu &amp; Desktop Applications (.lnk, .exe, UWP AppsFolder)" Foreground="#C4C4CE" FontSize="12.5" Margin="0,2" />
+                                <TextBlock Text="• User Desktop, Documents, and Downloads (live FileSystemWatcher)" Foreground="#C4C4CE" FontSize="12.5" Margin="0,2" />
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="Custom Indexed Folders" Style="{StaticResource SectionTitleStyle}" />
+                        <ListBox ItemsSource="{Binding CustomFolders}"
+                                 SelectedItem="{Binding SelectedCustomFolder}"
+                                 Height="190"
+                                 Background="#18181F"
+                                 Foreground="#E4E4EA"
+                                 BorderBrush="#2C2C38"
+                                 BorderThickness="1"
+                                 Margin="0,0,0,12" />
+
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="Add Folder..." Click="AddFolderButton_Click" Style="{StaticResource SettingsPrimaryButtonStyle}" Margin="0,0,10,0" />
+                            <Button Content="Remove Selected" Command="{Binding RemoveCustomFolderCommand}" Style="{StaticResource SettingsSecondaryButtonStyle}" Margin="0,0,10,0" />
+                            <Button Content="Re-index Now" Command="{Binding ReindexNowCommand}" Style="{StaticResource SettingsSecondaryButtonStyle}" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- TAB 4: WEB SHORTCUTS -->
+                    <StackPanel Visibility="{Binding IsWebTab, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="Custom Web Search Shortcuts" FontSize="20" FontWeight="Bold" Foreground="#F4F4F6" Margin="0,0,0,4" />
+                        <TextBlock Text="Type '&lt;prefix&gt; &lt;query&gt;' to search any website directly. Use {query} where your search text should be inserted." Foreground="#8E8E98" FontSize="12.5" Margin="0,0,0,16" />
+
+                        <ListBox ItemsSource="{Binding WebShortcuts}"
+                                 SelectedItem="{Binding SelectedWebShortcut}"
+                                 Height="210"
+                                 Background="#18181F"
+                                 Foreground="#E4E4EA"
+                                 BorderBrush="#2C2C38"
+                                 BorderThickness="1"
+                                 Margin="0,0,0,14">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="4,4">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="64" />
+                                            <ColumnDefinition Width="130" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border Grid.Column="0" Background="#252534" CornerRadius="5" Padding="6,2" HorizontalAlignment="Left">
+                                            <TextBlock Text="{Binding Prefix}" Foreground="#818CF8" FontWeight="Bold" FontSize="12" />
+                                        </Border>
+                                        <TextBlock Grid.Column="1" Text="{Binding Name}" Foreground="#F4F4F6" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="2" Text="{Binding UrlTemplate}" Foreground="#8E8E98" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <TextBlock Text="Add New Shortcut" Style="{StaticResource SectionTitleStyle}" />
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="85" />
+                                <ColumnDefinition Width="140" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Grid.Column="0" Text="{Binding NewPrefix, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsInputBoxStyle}" ToolTip="Prefix (e.g. so)" Margin="0,0,8,0" />
+                            <TextBox Grid.Column="1" Text="{Binding NewSiteName, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsInputBoxStyle}" ToolTip="Site Name (e.g. StackOverflow)" Margin="0,0,8,0" />
+                            <TextBox Grid.Column="2" Text="{Binding NewUrlTemplate, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsInputBoxStyle}" ToolTip="https://stackoverflow.com/search?q={query}" Margin="0,0,8,0" />
+                            <Button Grid.Column="3" Content="Add" Command="{Binding AddWebShortcutCommand}" Style="{StaticResource SettingsPrimaryButtonStyle}" />
+                        </Grid>
+
+                        <TextBlock Text="Fields: Prefix (e.g. so)  |  Name (e.g. StackOverflow)  |  URL Template (e.g. https://stackoverflow.com/search?q={query})"
+                                   Foreground="#6E6E7C" FontSize="11.5" Margin="0,0,0,14" />
+
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="Remove Selected" Command="{Binding RemoveWebShortcutCommand}" Style="{StaticResource SettingsSecondaryButtonStyle}" Margin="0,0,10,0" />
+                            <Button Content="Restore Defaults" Command="{Binding RestoreDefaultShortcutsCommand}" Style="{StaticResource SettingsSecondaryButtonStyle}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </ScrollViewer>
+        </Grid>
+
+        <!-- Bottom Action Bar -->
+        <Border Grid.Row="1"
+                Background="#101014"
+                BorderBrush="#25252E"
+                BorderThickness="0,1,0,0"
+                Padding="18,12">
+            <Grid>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
+                    <Button Content="Reset Defaults" Command="{Binding ResetDefaultsCommand}" Style="{StaticResource SettingsSecondaryButtonStyle}" Margin="0,0,14,0" />
+                    <TextBlock Text="{Binding StatusMessage}" Foreground="#34D399" FontSize="12" VerticalAlignment="Center" />
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Content="Cancel" Click="CancelButton_Click" Style="{StaticResource SettingsSecondaryButtonStyle}" Margin="0,0,10,0" />
+                    <Button Content="Save &amp; Apply" Click="SaveButton_Click" Style="{StaticResource SettingsPrimaryButtonStyle}" />
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

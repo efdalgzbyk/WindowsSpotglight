@@ -9,12 +9,11 @@ using WinSpotlight.Models;
 namespace WinSpotlight.Services;
 
 /// <summary>
-/// Aggregates and ranks results across calculator, web prefixes, system commands, apps, and indexed files.
+/// Aggregates and ranks results across terminal, clipboard, window switcher, calculator/currency,
+/// web prefixes, system commands, desktop/UWP apps, and indexed files.
 /// </summary>
 public sealed class SearchOrchestratorService
 {
-    public const int MaxVisibleResults = 8;
-
     private const string GenericAppGlyph =
         "M4,4 H10 V10 H4 Z M14,4 H20 V10 H14 Z M4,14 H10 V20 H4 Z M14,14 H20 V20 H14 Z";
 
@@ -29,8 +28,12 @@ public sealed class SearchOrchestratorService
     private readonly CalculatorService _calculator;
     private readonly SystemCommandService _systemCommands;
     private readonly WebSearchService _webSearch;
+    private readonly ClipboardHistoryService _clipboardHistory;
+    private readonly WindowSwitcherService _windowSwitcher;
+    private readonly TerminalService _terminalService;
     private readonly UsageTrackerService _usageTracker;
     private readonly IconExtractorService _iconExtractor;
+    private readonly SettingsService _settingsService;
 
     public SearchOrchestratorService(
         AppIndexerService appIndexer,
@@ -38,16 +41,24 @@ public sealed class SearchOrchestratorService
         CalculatorService calculator,
         SystemCommandService systemCommands,
         WebSearchService webSearch,
+        ClipboardHistoryService clipboardHistory,
+        WindowSwitcherService windowSwitcher,
+        TerminalService terminalService,
         UsageTrackerService usageTracker,
-        IconExtractorService iconExtractor)
+        IconExtractorService iconExtractor,
+        SettingsService settingsService)
     {
         _appIndexer = appIndexer;
         _fileIndexer = fileIndexer;
         _calculator = calculator;
         _systemCommands = systemCommands;
         _webSearch = webSearch;
+        _clipboardHistory = clipboardHistory;
+        _windowSwitcher = windowSwitcher;
+        _terminalService = terminalService;
         _usageTracker = usageTracker;
         _iconExtractor = iconExtractor;
+        _settingsService = settingsService;
     }
 
     public List<SearchResultItem> Search(string query)
@@ -57,37 +68,83 @@ public sealed class SearchOrchestratorService
             return [];
         }
 
+        int maxResults = Math.Clamp(_settingsService.Current.MaxVisibleResults, 4, 12);
         string trimmed = query.Trim();
 
-        // 1. Slash System Commands take exclusive priority when query starts with '/'
-        if (trimmed.StartsWith('/'))
+        // 1. Quick Terminal Prefix ('> command')
+        if (trimmed.StartsWith('>'))
         {
-            return _systemCommands.Match(trimmed).Take(MaxVisibleResults).ToList();
+            SearchResultItem? termItem = _terminalService.TryBuildCommand(trimmed);
+            return termItem is not null ? [termItem] : [];
         }
 
-        // 2. Explicit web search prefixes (g, yt, gh) show immediately at top
+        // 2. Clipboard History ('/clip' or '/clip <filter>')
+        if (trimmed.Equals("/clip", StringComparison.OrdinalIgnoreCase) ||
+            trimmed.StartsWith("/clip ", StringComparison.OrdinalIgnoreCase))
+        {
+            string filter = trimmed.Length > 5 ? trimmed[5..].Trim() : string.Empty;
+            return _clipboardHistory.Search(filter).Take(maxResults).ToList();
+        }
+
+        // 3. Slash System Commands ('/')
+        if (trimmed.StartsWith('/'))
+        {
+            List<SearchResultItem> commands = _systemCommands.Match(trimmed);
+            if (trimmed == "/" && _settingsService.Current.EnableClipboardHistory)
+            {
+                commands.Insert(1, new SearchResultItem
+                {
+                    Id = "cmd:/clip",
+                    Title = "/clip — Clipboard History",
+                    Subtitle = $"Search recent clipboard entries ({_clipboardHistory.Count} saved)",
+                    Category = ResultCategory.Clipboard,
+                    Payload = "/clip ",
+                    GlyphPathData = "M16,3 H14.82 C14.4,1.84 13.3,1 12,1 C10.7,1 9.6,1.84 9.18,3 H8 A2,2 0 0,0 6,5 V19 A2,2 0 0,0 8,21 H16 A2,2 0 0,0 18,19 V5 A2,2 0 0,0 16,3 Z M16,19 H8 V5 H10 V7 H14 V5 H16 V19 Z",
+                    Score = 895.0
+                });
+            }
+
+            return commands.Take(maxResults).ToList();
+        }
+
+        // 4. Dedicated Window Switcher Prefix ('w ' or 'w <query>')
+        if ((query.Equals("w ", StringComparison.OrdinalIgnoreCase) ||
+             trimmed.StartsWith("w ", StringComparison.OrdinalIgnoreCase)) &&
+            _settingsService.Current.EnableWindowSwitcher)
+        {
+            string winQuery = trimmed.Length > 1 ? trimmed[1..].Trim() : string.Empty;
+            return _windowSwitcher.Search(winQuery, listAllIfEmpty: true).Take(maxResults).ToList();
+        }
+
+        // 5. Explicit Web Search Prefixes (g, yt, gh, wiki, tr, or user-defined)
         SearchResultItem? webPrefix = _webSearch.TryMatchPrefix(trimmed);
         if (webPrefix is not null)
         {
             return [webPrefix];
         }
 
-        var candidates = new List<SearchResultItem>(24);
+        var candidates = new List<SearchResultItem>(28);
 
-        // 3. Instant Calculator & Unit Converter (always top item when matched)
+        // 6. Instant Calculator, Unit Converter & Live Currency Converter
         SearchResultItem? calcResult = _calculator.TryEvaluate(trimmed);
         if (calcResult is not null)
         {
             candidates.Add(calcResult);
         }
 
-        // 4. Installed Applications (fuzzy score + usage frequency boost)
+        // 7. Installed Applications (Win32 + UWP/Store)
         SearchApps(trimmed, candidates);
 
-        // 5. Local Files & Folders (Desktop, Documents, Downloads)
-        SearchFiles(trimmed, candidates);
+        // 8. Matching Open Windows (when query >= 2 chars)
+        if (trimmed.Length >= 2 && _settingsService.Current.EnableWindowSwitcher)
+        {
+            candidates.AddRange(_windowSwitcher.Search(trimmed, listAllIfEmpty: false).Take(3));
+        }
 
-        // 6. Fallback Google Search when no local matches exist
+        // 9. Local Files & Folders
+        SearchFiles(trimmed, candidates, maxResults);
+
+        // 10. Fallback Google Search when no local matches exist
         if (candidates.Count == 0)
         {
             candidates.Add(_webSearch.CreateGoogleFallback(trimmed));
@@ -97,7 +154,7 @@ public sealed class SearchOrchestratorService
         return candidates
             .OrderByDescending(c => c.Score)
             .ThenBy(c => c.Title, StringComparer.OrdinalIgnoreCase)
-            .Take(MaxVisibleResults)
+            .Take(maxResults)
             .ToList();
     }
 
@@ -111,9 +168,19 @@ public sealed class SearchOrchestratorService
         item.ExecuteAction?.Invoke();
     }
 
+    public void RunAsAdmin(SearchResultItem item)
+    {
+        if (item.Category is ResultCategory.App)
+        {
+            _usageTracker.RecordUsage(item.Id);
+        }
+
+        item.RunAsAdminAction?.Invoke();
+    }
+
     public void RevealInExplorer(SearchResultItem item)
     {
-        if (string.IsNullOrWhiteSpace(item.FilePath))
+        if (!item.CanRevealInExplorer || string.IsNullOrWhiteSpace(item.FilePath))
         {
             return;
         }
@@ -129,7 +196,7 @@ public sealed class SearchOrchestratorService
         }
         catch
         {
-            // Ignore explorer invocation errors
+            // Ignore explorer errors
         }
     }
 
@@ -139,12 +206,11 @@ public sealed class SearchOrchestratorService
 
         foreach (IndexedApp app in apps)
         {
-            if (!FuzzyMatcher.TryMatch(query, app.Name, out double matchScore))
+            if (!FuzzyMatcher.TryMatch(query, app.Name, out double matchScore, out int[] matchIndices))
             {
                 continue;
             }
 
-            // Apps receive a slight baseline priority over files, plus launch frequency ranking
             double finalScore = matchScore + 120.0 + _usageTracker.GetFrequencyBoost(app.Id);
 
             string subtitle = !string.IsNullOrWhiteSpace(app.Description)
@@ -153,8 +219,14 @@ public sealed class SearchOrchestratorService
                     ? app.TargetPath
                     : app.SourceLocation;
 
-            string? iconPath = app.IconSourcePath ?? app.LaunchPath;
+            string iconPath = app.IconSourcePath ?? app.LaunchPath;
             _iconExtractor.TryGetCachedIcon(iconPath, isDirectory: false, out System.Windows.Media.ImageSource? cachedIcon);
+
+            string? resolvedFilePath = app.IsStoreApp
+                ? null
+                : (!string.IsNullOrWhiteSpace(app.TargetPath) && File.Exists(app.TargetPath)
+                    ? app.TargetPath
+                    : app.LaunchPath);
 
             var item = new SearchResultItem
             {
@@ -162,35 +234,34 @@ public sealed class SearchOrchestratorService
                 Title = app.Name,
                 Subtitle = subtitle,
                 Category = ResultCategory.App,
-                FilePath = !string.IsNullOrWhiteSpace(app.TargetPath) && File.Exists(app.TargetPath)
-                    ? app.TargetPath
-                    : app.LaunchPath,
+                FilePath = resolvedFilePath,
                 IconPath = iconPath,
                 WorkingDirectory = app.WorkingDirectory,
                 Arguments = app.Arguments,
                 GlyphPathData = GenericAppGlyph,
+                MatchIndices = matchIndices,
                 Score = finalScore,
                 Icon = cachedIcon,
-                ExecuteAction = () => LaunchApplication(app)
+                ExecuteAction = () => LaunchApplication(app, elevated: false),
+                RunAsAdminAction = app.IsStoreApp ? null : () => LaunchApplication(app, elevated: true)
             };
 
             results.Add(item);
         }
     }
 
-    private void SearchFiles(string query, List<SearchResultItem> results)
+    private void SearchFiles(string query, List<SearchResultItem> results, int maxResults)
     {
-        // Keep single-character searches focused on apps for snappy relevance
         if (query.Length < 2)
         {
             return;
         }
 
-        var topFiles = new List<(IndexedFile File, double Score)>(16);
+        var topFiles = new List<(IndexedFile File, double Score, int[] Indices)>(16);
 
         foreach (IndexedFile file in _fileIndexer.GetFilesSnapshot())
         {
-            if (!FuzzyMatcher.TryMatch(query, file.Name, out double matchScore))
+            if (!FuzzyMatcher.TryMatch(query, file.Name, out double matchScore, out int[] matchIndices))
             {
                 continue;
             }
@@ -201,10 +272,10 @@ public sealed class SearchOrchestratorService
                 score += 12.0;
             }
 
-            topFiles.Add((file, score));
+            topFiles.Add((file, score, matchIndices));
         }
 
-        foreach ((IndexedFile file, double score) in topFiles.OrderByDescending(x => x.Score).Take(MaxVisibleResults))
+        foreach ((IndexedFile file, double score, int[] indices) in topFiles.OrderByDescending(x => x.Score).Take(maxResults))
         {
             _iconExtractor.TryGetCachedIcon(file.FullPath, file.IsDirectory, out System.Windows.Media.ImageSource? cachedIcon);
 
@@ -218,6 +289,7 @@ public sealed class SearchOrchestratorService
                 IconPath = file.FullPath,
                 IsDirectory = file.IsDirectory,
                 GlyphPathData = file.IsDirectory ? GenericFolderGlyph : GenericFileGlyph,
+                MatchIndices = indices,
                 Score = score,
                 Icon = cachedIcon,
                 ExecuteAction = () => OpenFile(file.FullPath)
@@ -237,16 +309,36 @@ public sealed class SearchOrchestratorService
         return path;
     }
 
-    private static void LaunchApplication(IndexedApp app)
+    private static void LaunchApplication(IndexedApp app, bool elevated)
     {
         try
         {
-            // Launching the .lnk or .exe via UseShellExecute preserves UAC manifests, MSI shortcuts, and Store apps
+            if (app.IsStoreApp)
+            {
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = "explorer.exe",
+                    Arguments = app.LaunchPath,
+                    UseShellExecute = true
+                });
+                return;
+            }
+
+            string target = elevated && !string.IsNullOrWhiteSpace(app.TargetPath) && File.Exists(app.TargetPath)
+                ? app.TargetPath
+                : app.LaunchPath;
+
             var startInfo = new ProcessStartInfo
             {
-                FileName = app.LaunchPath,
+                FileName = target,
+                Arguments = elevated ? (app.Arguments ?? string.Empty) : string.Empty,
                 UseShellExecute = true
             };
+
+            if (elevated)
+            {
+                startInfo.Verb = "runas";
+            }
 
             if (!string.IsNullOrWhiteSpace(app.WorkingDirectory) && Directory.Exists(app.WorkingDirectory))
             {
@@ -257,8 +349,7 @@ public sealed class SearchOrchestratorService
         }
         catch
         {
-            // Fallback to resolved target executable if shortcut invocation fails
-            if (!string.IsNullOrWhiteSpace(app.TargetPath) && File.Exists(app.TargetPath))
+            if (!elevated && !string.IsNullOrWhiteSpace(app.TargetPath) && File.Exists(app.TargetPath))
             {
                 try
                 {
@@ -272,7 +363,7 @@ public sealed class SearchOrchestratorService
                 }
                 catch
                 {
-                    // Ignore launch failure
+                    // Ignore launch error
                 }
             }
         }
@@ -290,7 +381,7 @@ public sealed class SearchOrchestratorService
         }
         catch
         {
-            // Ignore file open failure
+            // Ignore file open error
         }
     }
 }
