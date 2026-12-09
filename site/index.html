@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#10110f">
   <meta name="description" content="WinSpotlight ile Windows'ta uygulamalarını, dosyalarını ve araçlarını tek bir hızlı arama çubuğundan bul.">
   <title>WinSpotlight — Windows'ta aradığın her şey</title>
+  <link rel="stylesheet" href="theme-studio.css">
   <style>
     :root {
       color-scheme: dark;
@@ -567,6 +568,8 @@
       <nav class="nav" aria-label="Ana navigasyon">
         <a href="#ozellikler">Özellikler</a>
         <a href="#kisayollar">Kısayollar</a>
+        <a href="#theme-studio">Tema Stüdyosu</a>
+        <a href="#theme-gallery">Tema galerisi</a>
         <a class="nav-cta" href="https://github.com/efdalgzbyk/WindowsSpotglight" target="_blank" rel="noreferrer">GitHub'da incele <span aria-hidden="true">↗</span></a>
       </nav>
     </header>
@@ -704,6 +707,191 @@ dotnet run --project src/WinSpotlight</code></pre>
         </div>
       </section>
 
+      <section class="section theme-section" id="theme-studio" aria-labelledby="theme-studio-title">
+        <div class="section-heading">
+          <p class="section-kicker">Kendi görünümünü oluştur</p>
+          <h2 id="theme-studio-title">Theme Studio</h2>
+          <p class="section-description">Renkleri, şekilleri ve arka plan görselini ayarla; değişikliklerini canlı önizlemede gör ve WinSpotlight'a aktar.</p>
+        </div>
+        <div class="studio-toolbar">
+          <div class="studio-tabs" role="tablist" aria-label="Tema aracı">
+            <button class="studio-tab is-active" id="studio-tab-editor" type="button" role="tab" aria-selected="true" aria-controls="studio-editor" data-studio-tab="editor">Theme Studio</button>
+            <button class="studio-tab" id="studio-tab-gallery" type="button" role="tab" aria-selected="false" aria-controls="theme-gallery" data-studio-tab="gallery">Community Gallery</button>
+          </div>
+          <div class="studio-actions">
+            <button class="studio-button studio-button-quiet" id="import-theme-button" type="button">Import .wstheme</button>
+            <input id="theme-file-input" type="file" accept=".wstheme,.json,application/json" hidden>
+            <button class="studio-button studio-button-quiet" id="share-theme-button" type="button">Copy share link</button>
+            <button class="studio-button studio-button-quiet" id="download-theme-button" type="button">Download .wstheme</button>
+            <button class="studio-button studio-button-primary" id="install-theme-button" type="button">Install in WinSpotlight</button>
+          </div>
+        </div>
+
+        <div id="studio-editor" class="studio-tab-panel is-active" role="tabpanel" aria-labelledby="studio-tab-editor" tabindex="0">
+          <div class="studio-workspace" id="studio-dropzone">
+            <aside class="studio-controls" aria-label="Theme controls">
+              <details class="studio-group" open>
+                <summary>Presets</summary>
+                <div class="control-content">
+                  <label class="control-label" for="preset-filter">Showcase category</label>
+                  <select class="studio-input" id="preset-filter" data-preset-filter>
+                    <option value="all">All</option><option value="minimal">Minimal</option><option value="neon">Neon</option><option value="anime">Anime</option><option value="cars">Cars</option><option value="gaming">Gaming</option><option value="light">Light</option>
+                  </select>
+                  <div class="preset-list" id="preset-list" aria-live="polite"></div>
+                </div>
+              </details>
+
+              <details class="studio-group" open>
+                <summary>Layout &amp; Shape</summary>
+                <div class="control-content control-grid">
+                  <label class="control-label">Theme name<input class="studio-input" data-path="name" maxlength="60"></label>
+                  <label class="control-label">Author<input class="studio-input" data-path="author" maxlength="40"></label>
+                  <label class="control-label">Category<select class="studio-input" data-path="category"><option>minimal</option><option>glass</option><option>neon</option><option>anime</option><option>cars</option><option>gaming</option><option>light</option><option>custom</option></select></label>
+                  <label class="control-label">Layout mode<select class="studio-input" data-path="layout.mode"><option value="unified">Unified</option><option value="detached">Detached</option></select></label>
+                  <label class="control-label">Width <output data-output-for="layout.width"></output><input class="studio-input studio-range" type="range" min="500" max="860" step="1" data-path="layout.width"></label>
+                  <label class="control-label">Search bar height <output data-output-for="layout.searchBarHeight"></output><input class="studio-input studio-range" type="range" min="46" max="74" step="1" data-path="layout.searchBarHeight"></label>
+                  <label class="control-label">Corner radius <output data-output-for="layout.cornerRadius"></output><input class="studio-input studio-range" type="range" min="0" max="32" step="1" data-path="layout.cornerRadius"></label>
+                  <label class="control-label">Results radius <output data-output-for="layout.resultsCornerRadius"></output><input class="studio-input studio-range" type="range" min="0" max="28" step="1" data-path="layout.resultsCornerRadius"></label>
+                  <label class="control-label">Detached gap <output data-output-for="layout.detachedGap"></output><input class="studio-input studio-range" type="range" min="6" max="20" step="1" data-path="layout.detachedGap"></label>
+                  <label class="control-label">Border thickness <output data-output-for="layout.borderThickness"></output><input class="studio-input studio-range" type="range" min="0" max="3" step=".1" data-path="layout.borderThickness"></label>
+                  <label class="control-label">Result item height <output data-output-for="layout.itemHeight"></output><input class="studio-input studio-range" type="range" min="46" max="64" step="1" data-path="layout.itemHeight"></label>
+                </div>
+              </details>
+
+              <details class="studio-group" open>
+                <summary>Background Image</summary>
+                <div class="control-content control-grid">
+                  <label class="control-label control-span">HTTPS image URL<input class="studio-input" type="url" placeholder="https://example.com/image.jpg" data-image-url></label>
+                  <div class="image-drop" id="image-drop" tabindex="0">
+                    <strong>Drop an image here</strong><span>or choose a local image — resized to max 900px</span>
+                    <button class="studio-button studio-button-quiet" id="upload-image-button" type="button">Choose image</button>
+                    <input id="image-file-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+                  </div>
+                  <label class="control-label">Image opacity <output data-output-for="surface.backgroundImageOpacity"></output><input class="studio-input studio-range" type="range" min="0" max="1" step=".01" data-path="surface.backgroundImageOpacity"></label>
+                  <label class="control-label">Image blur <output data-output-for="surface.backgroundImageBlur"></output><input class="studio-input studio-range" type="range" min="0" max="20" step="1" data-path="surface.backgroundImageBlur"></label>
+                  <label class="control-label">Readability scrim<input class="studio-color" type="color" data-path="surface.backgroundImageOverlayColor"></label>
+                  <label class="control-label">Scrim opacity <output data-output-for="surface.backgroundImageOverlayOpacity"></output><input class="studio-input studio-range" type="range" min="0" max=".95" step=".01" data-path="surface.backgroundImageOverlayOpacity"></label>
+                  <label class="control-label">Fit mode<select class="studio-input" data-path="surface.backgroundImageStretch"><option value="uniformToFill">Cover</option><option value="uniform">Contain</option><option value="fill">Fill</option></select></label>
+                  <button class="studio-button studio-button-quiet control-span" id="remove-image-button" type="button">Remove image</button>
+                </div>
+              </details>
+
+              <details class="studio-group">
+                <summary>Surface &amp; Glow</summary>
+                <div class="control-content control-grid">
+                  <label class="control-label">Background start<input class="studio-color" type="color" data-path="surface.backgroundStart"></label>
+                  <label class="control-label">Background end<input class="studio-color" type="color" data-path="surface.backgroundEnd"></label>
+                  <label class="control-label">Background angle <output data-output-for="surface.backgroundAngle"></output><input class="studio-input studio-range" type="range" min="0" max="360" step="1" data-path="surface.backgroundAngle"></label>
+                  <label class="control-label">Surface opacity <output data-output-for="surface.opacity"></output><input class="studio-input studio-range" type="range" min=".6" max="1" step=".01" data-path="surface.opacity"></label>
+                  <label class="control-label">Border start<input class="studio-color" type="color" data-path="surface.borderStart"></label>
+                  <label class="control-label">Border end<input class="studio-color" type="color" data-path="surface.borderEnd"></label>
+                  <label class="control-label">Border angle <output data-output-for="surface.borderAngle"></output><input class="studio-input studio-range" type="range" min="0" max="360" step="1" data-path="surface.borderAngle"></label>
+                  <label class="control-label">Divider<input class="studio-color" type="color" data-path="surface.dividerColor"></label>
+                  <label class="control-label">Footer background<input class="studio-color" type="color" data-path="surface.footerBackground"></label>
+                  <label class="control-label">Shadow color<input class="studio-color" type="color" data-path="surface.shadowColor"></label>
+                  <label class="control-label">Shadow blur <output data-output-for="surface.shadowBlur"></output><input class="studio-input studio-range" type="range" min="0" max="48" step="1" data-path="surface.shadowBlur"></label>
+                  <label class="control-label">Shadow opacity <output data-output-for="surface.shadowOpacity"></output><input class="studio-input studio-range" type="range" min="0" max=".85" step=".01" data-path="surface.shadowOpacity"></label>
+                  <label class="control-check control-span"><input type="checkbox" data-path="surface.enableAcrylicBlur"> Acrylic blur</label>
+                </div>
+              </details>
+
+              <details class="studio-group">
+                <summary>Colors</summary>
+                <div class="control-content control-grid">
+                  <label class="control-label">Primary text<input class="studio-color" type="color" data-path="colors.primaryText"></label>
+                  <label class="control-label">Secondary text<input class="studio-color" type="color" data-path="colors.secondaryText"></label>
+                  <label class="control-label">Muted text<input class="studio-color" type="color" data-path="colors.mutedText"></label>
+                  <label class="control-label">Accent<input class="studio-color" type="color" data-path="colors.accent"></label>
+                  <label class="control-label">Item hover<input class="studio-color" type="color" data-path="colors.itemHover"></label>
+                  <label class="control-label">Item selected<input class="studio-color" type="color" data-path="colors.itemSelected"></label>
+                  <label class="control-label">Selected border<input class="studio-color" type="color" data-path="colors.itemSelectedBorder"></label>
+                  <label class="control-label">Keycap background<input class="studio-color" type="color" data-path="colors.keycapBackground"></label>
+                  <label class="control-label">Keycap border<input class="studio-color" type="color" data-path="colors.keycapBorder"></label>
+                  <label class="control-label">Keycap text<input class="studio-color" type="color" data-path="colors.keycapText"></label>
+                </div>
+              </details>
+
+              <details class="studio-group">
+                <summary>Typography</summary>
+                <div class="control-content control-grid">
+                  <label class="control-label control-span">Font family<select class="studio-input" data-path="typography.fontFamily"><option>Segoe UI Variable Text</option><option>Inter</option><option>Cascadia Code</option><option>JetBrains Mono</option><option>Consolas</option></select></label>
+                  <label class="control-label">Search font size <output data-output-for="typography.searchFontSize"></output><input class="studio-input studio-range" type="range" min="15" max="24" step="1" data-path="typography.searchFontSize"></label>
+                  <label class="control-label">Title font size <output data-output-for="typography.titleFontSize"></output><input class="studio-input studio-range" type="range" min="12" max="17" step="1" data-path="typography.titleFontSize"></label>
+                  <label class="control-label">Subtitle font size <output data-output-for="typography.subtitleFontSize"></output><input class="studio-input studio-range" type="range" min="10" max="14" step="1" data-path="typography.subtitleFontSize"></label>
+                  <label class="control-label control-span">Placeholder<input class="studio-input" maxlength="80" data-path="typography.placeholder"></label>
+                </div>
+              </details>
+
+              <details class="studio-group">
+                <summary>Components &amp; Motion</summary>
+                <div class="control-content control-grid">
+                  <label class="control-label">Search icon<select class="studio-input" data-path="components.searchIcon"><option>search</option><option>sparkle</option><option>terminal</option><option>bolt</option><option>command</option><option>none</option></select></label>
+                  <label class="control-label">Selection style<select class="studio-input" data-path="components.selectionStyle"><option>leftBar</option><option>filledPill</option><option>glowOutline</option><option>minimal</option></select></label>
+                  <label class="control-label">Badge style<select class="studio-input" data-path="components.badgeStyle"><option>pill</option><option>outline</option><option>dot</option><option>hidden</option></select></label>
+                  <label class="control-check"><input type="checkbox" data-path="components.showFooter"> Show footer</label>
+                  <label class="control-check"><input type="checkbox" data-path="components.highlightMatches"> Highlight matches</label>
+                  <label class="control-label">Open animation<select class="studio-input" data-path="motion.openAnimation"><option>none</option><option>fade</option><option>slideDown</option><option>scalePop</option></select></label>
+                  <label class="control-label">Duration <output data-output-for="motion.durationMs"></output><input class="studio-input studio-range" type="range" min="60" max="250" step="1" data-path="motion.durationMs"></label>
+                </div>
+              </details>
+            </aside>
+
+            <div class="studio-stage-column">
+              <div class="stage-toolbar">
+                <label for="wallpaper-select">Desktop wallpaper</label>
+                <select class="studio-input" id="wallpaper-select">
+                  <option value="aurora">Aurora Dark</option><option value="bloom">Windows 11 Bloom</option><option value="daylight">Daylight Clean</option><option value="cyber">Cyber Grid</option><option value="minimal">Minimal Dark</option>
+                </select>
+                <button class="studio-button studio-button-quiet" id="replay-animation" type="button">Replay Open Animation</button>
+              </div>
+              <div class="desktop-stage wallpaper-aurora" id="desktop-stage" aria-label="Live desktop theme preview">
+                <div class="wallpaper-label">DESKTOP PREVIEW</div>
+                <div class="launcher-preview" id="launcher-preview">
+                  <div class="mock-search">
+                    <span class="mock-search-icon" id="mock-search-icon" data-preview-icon aria-hidden="true"></span>
+                    <span class="mock-placeholder" id="mock-placeholder" data-preview-placeholder></span>
+                    <kbd class="mock-hotkey">Alt&nbsp; Space</kbd>
+                  </div>
+                  <div class="mock-results">
+                    <div class="mock-result mock-result-selected">
+                      <span class="mock-app-icon">◈</span>
+                      <span class="mock-copy"><strong id="mock-result-title" data-match>Visual Studio Code</strong><small>Open application</small></span>
+                      <span class="mock-badge">App</span>
+                    </div>
+                    <div class="mock-result">
+                      <span class="mock-app-icon mock-app-cyan">▧</span>
+                      <span class="mock-copy"><strong>Projects</strong><small>Folder · Documents</small></span>
+                      <span class="mock-badge">Folder</span>
+                    </div>
+                    <div class="mock-result">
+                      <span class="mock-app-icon mock-app-green">⌘</span>
+                      <span class="mock-copy"><strong>Calculator</strong><small>Search or calculate</small></span>
+                      <span class="mock-badge">Tool</span>
+                    </div>
+                    <div class="mock-footer" id="mock-footer"><span>↑↓ Navigate</span><span>↵ Launch</span><span>Esc Close</span></div>
+                  </div>
+                </div>
+                <div class="wallpaper-caption" id="wallpaper-caption">Aurora Dark · interactive theme preview</div>
+              </div>
+              <p class="studio-hint" id="studio-status" role="status" aria-live="polite">Choose a preset or adjust any control to start designing.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="studio-tab-panel gallery-panel" id="theme-gallery" role="tabpanel" aria-labelledby="studio-tab-gallery" tabindex="0" hidden>
+          <div class="gallery-head">
+            <div><p class="section-kicker">Made by the community</p><h3>Community Theme Gallery</h3></div>
+            <a class="studio-button studio-button-quiet" href="https://github.com/efdalgzbyk/WindowsSpotglight/issues/new" target="_blank" rel="noreferrer">Submit a theme</a>
+          </div>
+          <div class="filter-row" id="gallery-filters" role="group" aria-label="Filter themes by category" data-gallery-filters></div>
+          <div class="gallery-grid" id="community-gallery" aria-live="polite"></div>
+          <div class="gallery-submit">
+            <p>Want your theme featured? Use HTTPS image links for smaller themes, then submit the exported <code>.wstheme</code> JSON for review.</p>
+            <button class="studio-button studio-button-primary" id="submit-theme-button" type="button">Submit current theme to gallery</button>
+          </div>
+        </div>
+      </section>
+
       <div class="bottom-cta">
         <div>
           <h2>Aramana daha fazlasını kat.</h2>
@@ -730,5 +918,7 @@ dotnet run --project src/WinSpotlight</code></pre>
       </div>
     </footer>
   </div>
+  <div class="studio-toast" id="studio-toast" role="status" aria-live="polite" hidden></div>
+  <script src="theme-studio.js" defer></script>
 </body>
 </html>
