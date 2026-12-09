@@ -1,0 +1,923 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10110f">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self'; frame-src 'none'; form-action 'self' https://github.com; upgrade-insecure-requests">
+  <meta name="description" content="WinSpotlight ile Windows'ta uygulamalarını, dosyalarını ve araçlarını tek bir hızlı arama çubuğundan bul.">
+  <title>WinSpotlight — Windows'ta aradığın her şey</title>
+  <link rel="stylesheet" href="theme-studio.css">
+  <style>
+    :root {
+      color-scheme: dark;
+      --background: #f2f5fa;
+      --surface: #ffffff;
+      --surface-raised: #e8edf5;
+      --text: #1d2a3a;
+      --muted: #526277;
+      --line: rgba(30, 53, 82, .18);
+      --accent: #205cc5;
+      --accent-dark: #e2edff;
+      --page-width: 1160px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      background: var(--background);
+      color: var(--text);
+      font-family: Inter, "Segoe UI Variable", "Segoe UI", sans-serif;
+      font-size: 16px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: inherit; text-decoration: none; }
+    a:focus-visible { outline: 2px solid var(--accent); outline-offset: 5px; }
+    img { display: block; max-width: 100%; }
+
+    .wrap {
+      width: min(var(--page-width), calc(100% - 48px));
+      margin-inline: auto;
+    }
+
+    .skip-link {
+      position: absolute;
+      top: -60px;
+      left: 16px;
+      z-index: 5;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #fffaf3;
+    }
+
+    .skip-link:focus { top: 16px; }
+
+    .site-header {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      min-height: 82px;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+      font-size: 17px;
+      font-weight: 720;
+      letter-spacing: -.04em;
+    }
+
+    .brand-mark {
+      display: grid;
+      width: 31px;
+      height: 31px;
+      place-items: center;
+      border: 1px solid rgba(32, 92, 197, .25);
+      border-radius: 10px;
+      background: rgba(32, 92, 197, .08);
+      color: var(--accent);
+    }
+
+    .brand-mark svg { width: 17px; height: 17px; }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      gap: 31px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .nav a:hover { color: var(--text); }
+
+    .nav .nav-cta {
+      padding: 9px 14px;
+      border: 1px solid #205cc5;
+      border-radius: 9px;
+      background: #ffffff;
+      color: #174b9f;
+      transition: border-color .2s, background .2s;
+    }
+
+    .nav .nav-cta:hover {
+      border-color: #174b9f;
+      background: #e8f0ff;
+    }
+
+    .hero {
+      padding: 94px 0 74px;
+      text-align: center;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 11px;
+      border: 1px solid rgba(32, 92, 197, .2);
+      border-radius: 999px;
+      background: rgba(32, 92, 197, .06);
+      color: #174b9f;
+      font-size: 11px;
+      font-weight: 650;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .eyebrow-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+
+    }
+
+    h1 {
+      max-width: 850px;
+      margin: 22px auto 18px;
+      font-size: clamp(42px, 7.2vw, 78px);
+      font-weight: 650;
+      letter-spacing: -.075em;
+      line-height: 1.02;
+    }
+
+    h1 span { color: var(--accent); }
+
+    .hero-copy {
+      max-width: 570px;
+      margin: 0 auto;
+      color: var(--muted);
+      font-size: clamp(16px, 2vw, 18px);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 29px;
+    }
+
+    .button {
+      display: inline-flex;
+      min-height: 48px;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      padding: 0 17px;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 650;
+      transition: transform .18s, background .18s, border-color .18s;
+    }
+
+    .button:hover { transform: translateY(-2px); }
+    .button-primary { background: var(--accent); color: #ffffff; box-shadow: 0 2px 6px rgba(24,66,136,.18); }
+    .button-primary:hover { background: #174b9f; }
+    .button-secondary { border-color: #7185a0; background: #ffffff; color: #1d2a3a; }
+    .button-secondary:hover { border-color: #205cc5; background: #f7faff; }
+    .button svg { width: 16px; height: 16px; }
+
+    .platform-note {
+      margin: 15px 0 0;
+      color: #526277;
+      font-size: 11px;
+      letter-spacing: .015em;
+    }
+
+    .preview {
+      position: relative;
+      max-width: 1010px;
+      margin: 0 auto;
+      padding: 12px;
+      border: 1px solid rgba(30, 53, 82, .16);
+      border-radius: 19px;
+      background: #e8edf5;
+      box-shadow: 0 16px 38px rgba(28,48,76,.09);
+    }
+
+    .preview img {
+      width: 100%;
+      border: 1px solid rgba(30,53,82,.12);
+      border-radius: 11px;
+    }
+
+    .preview-caption {
+      position: absolute;
+      right: 26px;
+      bottom: 23px;
+      padding: 7px 10px;
+      border: 1px solid rgba(30,53,82,.2);
+      border-radius: 8px;
+      background: rgba(255,255,255,.94);
+      color: #26364a;
+      font-size: 10px;
+      backdrop-filter: blur(12px);
+    }
+
+    .trust-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px 27px;
+      margin: 28px auto 0;
+      color: #526277;
+      font-size: 11px;
+    }
+
+    .trust-row span { display: inline-flex; align-items: center; gap: 7px; }
+    .trust-row svg { width: 14px; height: 14px; color: var(--accent); }
+    .shape-options { justify-content: flex-start; gap: 8px 16px; margin-top: 14px; }
+
+    section { scroll-margin-top: 28px; }
+
+    .section {
+      padding: 87px 0;
+      border-top: 1px solid var(--line);
+    }
+
+    .section-heading {
+      max-width: 650px;
+      margin-bottom: 32px;
+    }
+
+    .section-kicker {
+      margin: 0 0 9px;
+      color: var(--accent);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: clamp(29px, 4vw, 43px);
+      font-weight: 620;
+      letter-spacing: -.055em;
+      line-height: 1.12;
+    }
+
+    .section-description {
+      max-width: 560px;
+      margin: 12px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 13px;
+    }
+
+    .feature-card {
+      min-height: 190px;
+      padding: 21px;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: #ffffff;
+    }
+
+    .feature-icon {
+      display: grid;
+      width: 35px;
+      height: 35px;
+      place-items: center;
+      border: 1px solid rgba(32, 92, 197, .2);
+      border-radius: 10px;
+      background: rgba(32, 92, 197, .08);
+      color: var(--accent);
+    }
+
+    .feature-icon svg { width: 17px; height: 17px; }
+
+    h3 {
+      margin: 17px 0 6px;
+      font-size: 15px;
+      font-weight: 640;
+      letter-spacing: -.025em;
+    }
+
+    .feature-card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.7;
+    }
+
+    .workflow {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    .workflow-copy {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 26px 8px;
+    }
+
+    .workflow-copy p {
+      max-width: 410px;
+      margin: 14px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .workflow-card {
+      padding: 20px;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: var(--surface);
+    }
+
+    .search-demo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 13px 15px;
+      border: 1px solid rgba(32,92,197,.24);
+      border-radius: 10px;
+      background: #f7f9fc;
+      color: var(--text);
+      font-size: 13px;
+    }
+
+    .search-demo svg { width: 16px; height: 16px; color: var(--accent); }
+    .demo-label { margin: 17px 0 8px; color: #526277; font-size: 10px; }
+
+    .command-list { display: grid; gap: 7px; }
+
+    .command {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 10px;
+      border-radius: 7px;
+      background: #f1f4f8;
+      font-size: 11px;
+    }
+
+    .command code {
+      color: #244b85;
+      font-family: "Cascadia Code", Consolas, monospace;
+    }
+
+    .command span { color: #526277; font-size: 10px; text-align: right; }
+
+    .shortcut-layout {
+      display: grid;
+      grid-template-columns: 1.1fr .9fr;
+      gap: 32px;
+      align-items: center;
+    }
+
+    .shortcut-list {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+    }
+
+    .shortcut-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      color: #33445b;
+      font-size: 11px;
+    }
+
+    kbd {
+      flex: 0 0 auto;
+      padding: 3px 7px;
+      border: 1px solid rgba(30,53,82,.24);
+      border-bottom-width: 2px;
+      border-radius: 5px;
+      background: #ffffff;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 10px;
+      white-space: nowrap;
+    }
+
+    .shape-card {
+      padding: 23px;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: var(--surface);
+    }
+
+    .shape-card p { margin: 0 0 16px; color: var(--muted); font-size: 12px; }
+
+    .shape-preview {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px;
+      border: 1px solid rgba(30,53,82,.18);
+      border-radius: 15px;
+      background: #f7f9fc;
+      color: #33445b;
+      font-size: 11px;
+    }
+
+    .shape-preview svg { width: 16px; height: 16px; color: var(--accent); }
+
+    .setup {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 35px;
+      align-items: center;
+    }
+
+    .setup p { max-width: 460px; margin: 14px 0 0; color: var(--muted); font-size: 13px; }
+
+    .code-card {
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #1e2b3e;
+    }
+
+    .code-top {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .code-top span {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #555b50;
+    }
+
+    .code-top span:first-child { background: #ec7567; }
+    .code-top span:nth-child(2) { background: #e7bd5d; }
+    .code-top span:nth-child(3) { background: #81bd67; }
+
+    .code-card pre {
+      overflow-x: auto;
+      margin: 0;
+      padding: 18px;
+      color: #eaf0f8;
+      font-size: 11px;
+      line-height: 1.9;
+    }
+
+    .code-card code { font-family: "Cascadia Code", Consolas, monospace; }
+
+    .bottom-cta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 29px;
+      border: 1px solid rgba(32,92,197,.2);
+      border-radius: 15px;
+      background: #e8f0ff;
+    }
+
+    .bottom-cta h2 { font-size: clamp(23px, 3vw, 32px); }
+    .bottom-cta p { margin: 7px 0 0; color: var(--muted); font-size: 12px; }
+    .bottom-cta .button { flex: 0 0 auto; }
+
+    .site-footer {
+      display: flex;
+      min-height: 92px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 15px;
+      margin-top: 70px;
+      border-top: 1px solid var(--line);
+      color: #526277;
+      font-size: 11px;
+    }
+
+    .footer-links { display: flex; gap: 19px; }
+    .footer-links a:hover { color: var(--text); }
+
+    @media (max-width: 760px) {
+      .wrap { width: min(var(--page-width), calc(100% - 32px)); }
+      .site-header { min-height: 68px; }
+      .nav { gap: 15px; }
+      .nav a:not(.nav-cta) { display: none; }
+      .hero { padding: 73px 0 55px; }
+      .preview { padding: 7px; border-radius: 13px; }
+      .preview img { border-radius: 8px; }
+      .preview-caption { right: 15px; bottom: 15px; font-size: 9px; }
+      .section { padding: 65px 0; }
+      .feature-grid { grid-template-columns: repeat(2, 1fr); }
+      .workflow, .shortcut-layout, .setup { grid-template-columns: 1fr; }
+      .workflow-copy { padding: 0 0 4px; }
+      .shortcut-layout { gap: 20px; }
+    }
+
+    @media (max-width: 480px) {
+      .brand { font-size: 15px; }
+      .nav { font-size: 11px; }
+      h1 { font-size: clamp(40px, 12vw, 58px); }
+      .hero-copy { font-size: 14px; }
+      .feature-grid { grid-template-columns: 1fr; }
+      .feature-card { min-height: 0; }
+      .shortcut-list { grid-template-columns: 1fr; }
+      .bottom-cta { align-items: flex-start; flex-direction: column; padding: 22px; }
+      .site-footer { align-items: flex-start; flex-direction: column; justify-content: center; padding: 18px 0; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        scroll-behavior: auto !important;
+        transition-duration: .01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">İçeriğe geç</a>
+  <div class="wrap">
+    <header class="site-header">
+      <a class="brand" href="#" aria-label="WinSpotlight ana sayfa">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-13Z" stroke="currentColor" stroke-width="1.7"/><path d="m8 15 3-6 2 4 1-2 2 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+        WinSpotlight
+      </a>
+      <nav class="nav" aria-label="Ana navigasyon">
+        <a href="#ozellikler">Özellikler</a>
+        <a href="#kisayollar">Kısayollar</a>
+        <a href="#theme-studio">Tema Stüdyosu</a>
+        <a href="#theme-gallery">Tema galerisi</a>
+        <a class="nav-cta" href="https://github.com/efdalgzbyk/WindowsSpotglight" target="_blank" rel="noreferrer">GitHub'da incele <span aria-hidden="true">↗</span></a>
+      </nav>
+    </header>
+
+    <main id="main">
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> Windows için hızlı başlatıcı</div>
+        <h1 id="hero-title">Aradığın her şey,<br><span>bir tuş uzağında.</span></h1>
+        <p class="hero-copy">Uygulamalarını, dosyalarını, pencerelerini ve daha fazlasını tek bir hızlı arama çubuğundan bul. İş akışın bölünmesin.</p>
+        <div class="actions">
+          <a class="button button-primary" href="#baslangic">
+            Kaynak koddan başla
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
+          <a class="button button-secondary" href="#ozellikler">Neler yapabildiğine bak</a>
+        </div>
+        <p class="platform-note">Windows 10 / 11 <span aria-hidden="true">·</span> .NET 8 <span aria-hidden="true">·</span> Ücretsiz ve açık kaynak</p>
+      </section>
+
+      <div class="preview">
+        <img src="assets/preview.png" alt="WinSpotlight arama penceresinde uygulama, pencere, hesap makinesi ve terminal sonuçları">
+        <span class="preview-caption">Alt + Space ile anında aç</span>
+      </div>
+
+      <div class="trust-row" aria-label="Proje özellikleri">
+        <span><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m4 10 4 4 8-8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Üçüncü taraf bağımlılık yok</span>
+        <span><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m4 10 4 4 8-8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Klavyeyle kullanıma hazır</span>
+        <span><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m4 10 4 4 8-8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Açık kaynak · MIT lisansı</span>
+      </div>
+
+      <section class="section" id="ozellikler" aria-labelledby="features-title">
+        <div class="section-heading">
+          <p class="section-kicker">Daha az arama, daha çok iş</p>
+          <h2 id="features-title">Günlük araçların tek bir yerde.</h2>
+          <p class="section-description">WinSpotlight, Windows masaüstünü hızlıca tarar ve ihtiyacın olanı birkaç tuşla önüne getirir.</p>
+        </div>
+        <div class="feature-grid">
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="16" rx="3" stroke="currentColor" stroke-width="1.7"/><path d="M8 9h8M8 13h3m2 0h3m-8 4h3m2 0h3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></div>
+            <h3>Uygulama ve dosyalar</h3>
+            <p>Başlat menüsündeki uygulamaları, Microsoft Store uygulamalarını ve sık kullandığın klasörleri ara.</p>
+          </article>
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 5h16M4 12h10M4 19h7m5-9 4 4 4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+            <h3>Akıllı ve hızlı arama</h3>
+            <p>Yazdıkça sonuçları gör. Esnek eşleşme ve sık kullandıklarını öğrenen sıralamayla aradığını daha çabuk bul.</p>
+          </article>
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 6h16M7 3v6m10-6v6M5 11h14v9H5z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="m8 16 2 2 5-5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+            <h3>Hesap makinesi ve dönüştürücü</h3>
+            <p>Matematik işlemlerini, birimleri ve döviz kurlarını arama çubuğundan hesapla.</p>
+          </article>
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="5" y="3" width="14" height="18" rx="2.5" stroke="currentColor" stroke-width="1.7"/><path d="M9 7h6M9 17h.01M12 17h.01M15 17h.01M9 12h.01M12 12h.01M15 12h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
+            <h3>Pano geçmişi</h3>
+            <p><code>/clip</code> ile son kopyaladığın metinleri ara ve ihtiyacın olanı yeniden kopyala.</p>
+          </article>
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="13" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M8 21h8m-4-4v4m-5-12 3 2-3 2m5 0h3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+            <h3>Pencereler ve terminal</h3>
+            <p>Açık pencerelere geç veya <code>&gt;</code> ile Windows Terminal'de bir komut çalıştır.</p>
+          </article>
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.64 5.64l2.12 2.12m8.48 8.48 2.12 2.12m0-12.72-2.12 2.12m-8.48 8.48-2.12 2.12" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.7"/></svg></div>
+            <h3>Senin tarzın</h3>
+            <p>Temayı, vurgu rengini, kısayolu ve arama çubuğunun görünümünü kendine göre ayarla.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="workflow-title">
+        <div class="workflow">
+          <div class="workflow-copy">
+            <p class="section-kicker">Tek çubuk, birçok iş</p>
+            <h2 id="workflow-title">Ne lazımsa yaz.</h2>
+            <p>Uygulama aç, dosya bul, hesap yap ya da terminal komutu çalıştır. WinSpotlight sorgunun türünü algılar ve doğru sonucu gösterir.</p>
+          </div>
+          <div class="workflow-card">
+            <div class="search-demo">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              <span>100 usd to try</span>
+            </div>
+            <p class="demo-label">Örnek sorgular</p>
+            <div class="command-list">
+              <div class="command"><code>sqrt(144)</code><span>Hesapla</span></div>
+              <div class="command"><code>15 km to mile</code><span>Birim dönüştür</span></div>
+              <div class="command"><code>/clip toplantı</code><span>Panoda ara</span></div>
+              <div class="command"><code>&gt; ipconfig</code><span>Terminalde çalıştır</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="kisayollar" aria-labelledby="shortcuts-title">
+        <div class="shortcut-layout">
+          <div>
+            <div class="section-heading">
+              <p class="section-kicker">Klavye öncelikli</p>
+              <h2 id="shortcuts-title">Akışını bozmadan ilerle.</h2>
+              <p class="section-description">Başlat, seç, devam et. Kısayolların tamamı ayarlardan düzenlenebilir.</p>
+            </div>
+            <div class="shortcut-list">
+              <div class="shortcut-item"><span>WinSpotlight'ı aç</span><kbd>Alt + Space</kbd></div>
+              <div class="shortcut-item"><span>Seçili sonucu aç</span><kbd>Enter</kbd></div>
+              <div class="shortcut-item"><span>Dosyayı konumunda göster</span><kbd>Ctrl + Enter</kbd></div>
+              <div class="shortcut-item"><span>Aramayı kapat</span><kbd>Esc</kbd></div>
+            </div>
+          </div>
+          <div class="shape-card">
+            <p>Görünüşünü de iş akışına göre seç.</p>
+            <div class="shape-preview">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              Uygulama, dosya veya bir komut ara...
+            </div>
+            <div class="trust-row shape-options">
+              <span>Spotlight</span><span>Pill</span><span>Sharp</span><span>Compact</span><span>Wide</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="baslangic" aria-labelledby="setup-title">
+        <div class="setup">
+          <div>
+            <p class="section-kicker">Açık kaynak · MIT lisansı</p>
+            <h2 id="setup-title">Kaynak koddan çalıştır.</h2>
+            <p>Windows 10 veya 11 ve .NET 8 SDK yeterli. Projeyi klonla, derle ve kendi bilgisayarında çalıştır.</p>
+          </div>
+          <div class="code-card" aria-label="WinSpotlight'ı klonlama ve çalıştırma komutları">
+            <div class="code-top" aria-hidden="true"><span></span><span></span><span></span></div>
+            <pre><code>git clone https://github.com/efdalgzbyk/WindowsSpotglight.git
+cd WindowsSpotglight
+dotnet run --project src/WinSpotlight</code></pre>
+          </div>
+        </div>
+      </section>
+
+      <section class="section theme-section" id="theme-studio" aria-labelledby="theme-studio-title">
+        <div class="section-heading">
+          <p class="section-kicker">Kendi görünümünü oluştur</p>
+          <h2 id="theme-studio-title">Theme Studio</h2>
+          <p class="section-description">Renkleri, şekilleri ve arka plan görselini ayarla; değişikliklerini canlı önizlemede gör ve WinSpotlight'a aktar.</p>
+        </div>
+        <div class="studio-toolbar">
+          <div class="studio-tabs" role="tablist" aria-label="Tema aracı">
+            <button class="studio-tab is-active" id="studio-tab-editor" type="button" role="tab" aria-selected="true" aria-controls="studio-editor" data-studio-tab="editor">Theme Studio</button>
+            <button class="studio-tab" id="studio-tab-gallery" type="button" role="tab" aria-selected="false" aria-controls="theme-gallery" data-studio-tab="gallery">Community Gallery</button>
+          </div>
+          <div class="studio-actions">
+            <button class="studio-button studio-button-quiet" id="import-theme-button" type="button">Import .wstheme</button>
+            <input id="theme-file-input" type="file" accept=".wstheme,.json,application/json" hidden>
+            <button class="studio-button studio-button-quiet" id="share-theme-button" type="button">Copy share link</button>
+            <button class="studio-button studio-button-quiet" id="download-theme-button" type="button">Download .wstheme</button>
+            <button class="studio-button studio-button-primary" id="install-theme-button" type="button">Install in WinSpotlight</button>
+          </div>
+        </div>
+
+        <div id="studio-editor" class="studio-tab-panel studio-layout is-active" role="tabpanel" aria-labelledby="studio-tab-editor" tabindex="0">
+          <div class="studio-workspace" id="studio-dropzone">
+            <aside class="studio-controls" aria-label="Theme controls">
+              <details class="studio-group" open>
+                <summary>Presets</summary>
+                <div class="control-content">
+                  <label class="control-label" for="preset-filter">Showcase category</label>
+                  <select class="studio-input" id="preset-filter" data-preset-filter>
+                    <option value="all">All</option><option value="minimal">Minimal</option><option value="neon">Neon</option><option value="anime">Anime</option><option value="cars">Cars</option><option value="gaming">Gaming</option><option value="light">Light</option>
+                  </select>
+                  <div class="preset-list" id="preset-list" aria-live="polite"></div>
+                </div>
+              </details>
+
+              <details class="studio-group" open>
+                <summary>Layout &amp; Shape</summary>
+                <div class="control-content control-grid">
+                  <label class="control-label">Theme name<input class="studio-input" data-path="name" maxlength="60"></label>
+                  <label class="control-label">Author<input class="studio-input" data-path="author" maxlength="40"></label>
+                  <label class="control-label">Category<select class="studio-input" data-path="category"><option>minimal</option><option>glass</option><option>neon</option><option>anime</option><option>cars</option><option>gaming</option><option>light</option><option>custom</option></select></label>
+                  <label class="control-label">Layout mode<select class="studio-input" data-path="layout.mode"><option value="unified">Unified</option><option value="detached">Detached</option></select></label>
+                  <label class="control-label">Width <output data-output-for="layout.width"></output><input class="studio-input studio-range" type="range" min="500" max="860" step="1" data-path="layout.width"></label>
+                  <label class="control-label">Search bar height <output data-output-for="layout.searchBarHeight"></output><input class="studio-input studio-range" type="range" min="46" max="74" step="1" data-path="layout.searchBarHeight"></label>
+                  <label class="control-label">Corner radius <output data-output-for="layout.cornerRadius"></output><input class="studio-input studio-range" type="range" min="0" max="32" step="1" data-path="layout.cornerRadius"></label>
+                  <label class="control-label">Results radius <output data-output-for="layout.resultsCornerRadius"></output><input class="studio-input studio-range" type="range" min="0" max="28" step="1" data-path="layout.resultsCornerRadius"></label>
+                  <label class="control-label">Detached gap <output data-output-for="layout.detachedGap"></output><input class="studio-input studio-range" type="range" min="6" max="20" step="1" data-path="layout.detachedGap"></label>
+                  <label class="control-label">Border thickness <output data-output-for="layout.borderThickness"></output><input class="studio-input studio-range" type="range" min="0" max="3" step=".1" data-path="layout.borderThickness"></label>
+                  <label class="control-label">Result item height <output data-output-for="layout.itemHeight"></output><input class="studio-input studio-range" type="range" min="46" max="64" step="1" data-path="layout.itemHeight"></label>
+                </div>
+              </details>
+
+              <details class="studio-group" open>
+                <summary>Background Image</summary>
+                <div class="control-content control-grid">
+                  <label class="control-label control-span">HTTPS image URL<input class="studio-input" type="url" placeholder="https://example.com/image.jpg" data-image-url><small>Remote image hosts may see your IP address. Imported themes ask before loading external images.</small></label>
+                  <div class="image-drop" id="image-drop" tabindex="0">
+                    <strong>Drop an image here</strong><span>or choose a local image — resized to max 900px</span>
+                    <button class="studio-button studio-button-quiet" id="upload-image-button" type="button">Choose image</button>
+                    <input id="image-file-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+                  </div>
+                  <label class="control-label">Image opacity <output data-output-for="surface.backgroundImageOpacity"></output><input class="studio-input studio-range" type="range" min="0" max="1" step=".01" data-path="surface.backgroundImageOpacity"></label>
+                  <label class="control-label">Image blur <output data-output-for="surface.backgroundImageBlur"></output><input class="studio-input studio-range" type="range" min="0" max="20" step="1" data-path="surface.backgroundImageBlur"></label>
+                  <label class="control-label">Readability scrim<input class="studio-color" type="color" data-path="surface.backgroundImageOverlayColor"></label>
+                  <label class="control-label">Scrim opacity <output data-output-for="surface.backgroundImageOverlayOpacity"></output><input class="studio-input studio-range" type="range" min="0" max=".95" step=".01" data-path="surface.backgroundImageOverlayOpacity"></label>
+                  <label class="control-label">Fit mode<select class="studio-input" data-path="surface.backgroundImageStretch"><option value="uniformToFill">Cover</option><option value="uniform">Contain</option><option value="fill">Fill</option></select></label>
+                  <button class="studio-button studio-button-quiet control-span" id="remove-image-button" type="button">Remove image</button>
+                </div>
+              </details>
+
+              <details class="studio-group">
+                <summary>Surface &amp; Glow</summary>
+                <div class="control-content control-grid">
+                  <label class="control-label">Background start<input class="studio-color" type="color" data-path="surface.backgroundStart"></label>
+                  <label class="control-label">Background end<input class="studio-color" type="color" data-path="surface.backgroundEnd"></label>
+                  <label class="control-label">Background angle <output data-output-for="surface.backgroundAngle"></output><input class="studio-input studio-range" type="range" min="0" max="360" step="1" data-path="surface.backgroundAngle"></label>
+                  <label class="control-label">Surface opacity <output data-output-for="surface.opacity"></output><input class="studio-input studio-range" type="range" min=".6" max="1" step=".01" data-path="surface.opacity"></label>
+                  <label class="control-label">Border start<input class="studio-color" type="color" data-path="surface.borderStart"></label>
+                  <label class="control-label">Border end<input class="studio-color" type="color" data-path="surface.borderEnd"></label>
+                  <label class="control-label">Border angle <output data-output-for="surface.borderAngle"></output><input class="studio-input studio-range" type="range" min="0" max="360" step="1" data-path="surface.borderAngle"></label>
+                  <label class="control-label">Divider<input class="studio-color" type="color" data-path="surface.dividerColor"></label>
+                  <label class="control-label">Footer background<input class="studio-color" type="color" data-path="surface.footerBackground"></label>
+                  <label class="control-label">Shadow color<input class="studio-color" type="color" data-path="surface.shadowColor"></label>
+                  <label class="control-label">Shadow blur <output data-output-for="surface.shadowBlur"></output><input class="studio-input studio-range" type="range" min="0" max="48" step="1" data-path="surface.shadowBlur"></label>
+                  <label class="control-label">Shadow opacity <output data-output-for="surface.shadowOpacity"></output><input class="studio-input studio-range" type="range" min="0" max=".85" step=".01" data-path="surface.shadowOpacity"></label>
+                  <label class="control-check control-span"><input type="checkbox" data-path="surface.enableAcrylicBlur"> Acrylic blur</label>
+                </div>
+              </details>
+
+              <details class="studio-group">
+                <summary>Colors</summary>
+                <div class="control-content control-grid">
+                  <label class="control-label">Primary text<input class="studio-color" type="color" data-path="colors.primaryText"></label>
+                  <label class="control-label">Secondary text<input class="studio-color" type="color" data-path="colors.secondaryText"></label>
+                  <label class="control-label">Muted text<input class="studio-color" type="color" data-path="colors.mutedText"></label>
+                  <label class="control-label">Accent<input class="studio-color" type="color" data-path="colors.accent"></label>
+                  <label class="control-label">Item hover<input class="studio-color" type="color" data-path="colors.itemHover"></label>
+                  <label class="control-label">Item selected<input class="studio-color" type="color" data-path="colors.itemSelected"></label>
+                  <label class="control-label">Selected border<input class="studio-color" type="color" data-path="colors.itemSelectedBorder"></label>
+                  <label class="control-label">Keycap background<input class="studio-color" type="color" data-path="colors.keycapBackground"></label>
+                  <label class="control-label">Keycap border<input class="studio-color" type="color" data-path="colors.keycapBorder"></label>
+                  <label class="control-label">Keycap text<input class="studio-color" type="color" data-path="colors.keycapText"></label>
+                </div>
+              </details>
+
+              <details class="studio-group">
+                <summary>Typography</summary>
+                <div class="control-content control-grid">
+                  <label class="control-label control-span">Font family<select class="studio-input" data-path="typography.fontFamily"><option>Segoe UI Variable Text</option><option>Inter</option><option>Cascadia Code</option><option>JetBrains Mono</option><option>Consolas</option></select></label>
+                  <label class="control-label">Search font size <output data-output-for="typography.searchFontSize"></output><input class="studio-input studio-range" type="range" min="15" max="24" step="1" data-path="typography.searchFontSize"></label>
+                  <label class="control-label">Title font size <output data-output-for="typography.titleFontSize"></output><input class="studio-input studio-range" type="range" min="12" max="17" step="1" data-path="typography.titleFontSize"></label>
+                  <label class="control-label">Subtitle font size <output data-output-for="typography.subtitleFontSize"></output><input class="studio-input studio-range" type="range" min="10" max="14" step="1" data-path="typography.subtitleFontSize"></label>
+                  <label class="control-label control-span">Placeholder<input class="studio-input" maxlength="80" data-path="typography.placeholder"></label>
+                </div>
+              </details>
+
+              <details class="studio-group">
+                <summary>Components &amp; Motion</summary>
+                <div class="control-content control-grid">
+                  <label class="control-label">Search icon<select class="studio-input" data-path="components.searchIcon"><option>search</option><option>sparkle</option><option>terminal</option><option>bolt</option><option>command</option><option>none</option></select></label>
+                  <label class="control-label">Selection style<select class="studio-input" data-path="components.selectionStyle"><option>leftBar</option><option>filledPill</option><option>glowOutline</option><option>minimal</option></select></label>
+                  <label class="control-label">Badge style<select class="studio-input" data-path="components.badgeStyle"><option>pill</option><option>outline</option><option>dot</option><option>hidden</option></select></label>
+                  <label class="control-check"><input type="checkbox" data-path="components.showFooter"> Show footer</label>
+                  <label class="control-check"><input type="checkbox" data-path="components.highlightMatches"> Highlight matches</label>
+                  <label class="control-label">Open animation<select class="studio-input" data-path="motion.openAnimation"><option>none</option><option>fade</option><option>slideDown</option><option>scalePop</option></select></label>
+                  <label class="control-label">Duration <output data-output-for="motion.durationMs"></output><input class="studio-input studio-range" type="range" min="60" max="250" step="1" data-path="motion.durationMs"></label>
+                </div>
+              </details>
+            </aside>
+
+            <div class="studio-stage-column">
+              <div class="stage-toolbar">
+                <label for="wallpaper-select">Desktop wallpaper</label>
+                <select class="studio-input" id="wallpaper-select">
+                  <option value="aurora">Aurora Dark</option><option value="bloom">Windows 11 Bloom</option><option value="daylight">Daylight Clean</option><option value="cyber">Cyber Grid</option><option value="minimal">Minimal Dark</option>
+                </select>
+                <button class="studio-button studio-button-quiet" id="replay-animation" type="button">Replay Open Animation</button>
+              </div>
+              <div class="desktop-stage wallpaper-aurora" id="desktop-stage" aria-label="Live desktop theme preview">
+                <div class="wallpaper-label">DESKTOP PREVIEW</div>
+                <div class="launcher-preview" id="launcher-preview">
+                  <div class="mock-search">
+                    <span class="mock-search-icon" id="mock-search-icon" data-preview-icon aria-hidden="true"></span>
+                    <span class="mock-placeholder" id="mock-placeholder" data-preview-placeholder></span>
+                    <kbd class="mock-hotkey">Alt&nbsp; Space</kbd>
+                  </div>
+                  <div class="mock-results">
+                    <div class="mock-result mock-result-selected">
+                      <span class="mock-app-icon">◈</span>
+                      <span class="mock-copy"><strong id="mock-result-title" data-match>Visual Studio Code</strong><small>Open application</small></span>
+                      <span class="mock-badge">App</span>
+                    </div>
+                    <div class="mock-result">
+                      <span class="mock-app-icon mock-app-cyan">▧</span>
+                      <span class="mock-copy"><strong>Projects</strong><small>Folder · Documents</small></span>
+                      <span class="mock-badge">Folder</span>
+                    </div>
+                    <div class="mock-result">
+                      <span class="mock-app-icon mock-app-green">⌘</span>
+                      <span class="mock-copy"><strong>Calculator</strong><small>Search or calculate</small></span>
+                      <span class="mock-badge">Tool</span>
+                    </div>
+                    <div class="mock-footer" id="mock-footer"><span>↑↓ Navigate</span><span>↵ Launch</span><span>Esc Close</span></div>
+                  </div>
+                </div>
+                <div class="wallpaper-caption" id="wallpaper-caption">Aurora Dark · interactive theme preview</div>
+              </div>
+              <p class="studio-hint" id="studio-status" role="status" aria-live="polite">Choose a preset or adjust any control to start designing.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="studio-tab-panel gallery-panel" id="theme-gallery" role="tabpanel" aria-labelledby="studio-tab-gallery" tabindex="0" hidden>
+          <div class="gallery-head">
+            <div><p class="section-kicker">Made by the community</p><h3>Community Theme Gallery</h3></div>
+            <a class="studio-button studio-button-quiet" href="https://github.com/efdalgzbyk/WindowsSpotglight/issues/new" target="_blank" rel="noreferrer">Submit for review</a>
+          </div>
+          <div class="filter-row" id="gallery-filters" role="group" aria-label="Filter themes by category" data-gallery-filters></div>
+          <div class="gallery-grid" id="community-gallery" aria-live="polite"></div>
+          <div class="gallery-submit">
+            <p>Submissions are reviewed for validity, image availability, and content. Nothing is published automatically; approved themes are added to the curated gallery index by a maintainer.</p>
+            <button class="studio-button studio-button-primary" id="submit-theme-button" type="button">Submit current theme for review</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="bottom-cta">
+        <div>
+          <h2>Aramana daha fazlasını kat.</h2>
+          <p>Kaynak kodu incele, projeye katkıda bulun veya kendi sürümünü oluştur.</p>
+        </div>
+        <a class="button button-primary" href="https://github.com/efdalgzbyk/WindowsSpotglight" target="_blank" rel="noreferrer">
+          GitHub deposuna git
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </a>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <a class="brand" href="#" aria-label="WinSpotlight ana sayfa">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-13Z" stroke="currentColor" stroke-width="1.7"/><path d="m8 15 3-6 2 4 1-2 2 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+        WinSpotlight
+      </a>
+      <span>Windows için, açık kaynakla. MIT Lisansı.</span>
+      <div class="footer-links">
+        <a href="https://github.com/efdalgzbyk/WindowsSpotglight" target="_blank" rel="noreferrer">GitHub</a>
+        <a href="LICENSE">Lisans</a>
+      </div>
+    </footer>
+  </div>
+  <div class="studio-toast" id="studio-toast" role="status" aria-live="polite" hidden></div>
+  <script src="theme-studio.js" defer></script>
+</body>
+</html>
