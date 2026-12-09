@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#10110f">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self'; frame-src 'none'; form-action 'self' https://github.com; upgrade-insecure-requests">
   <meta name="description" content="WinSpotlight ile Windows'ta uygulamalarını, dosyalarını ve araçlarını tek bir hızlı arama çubuğundan bul.">
   <title>WinSpotlight — Windows'ta aradığın her şey</title>
   <link rel="stylesheet" href="theme-studio.css">
@@ -724,7 +726,7 @@ dotnet run --project src/WinSpotlight</code></pre>
           </div>
         </div>
 
-        <div id="studio-editor" class="studio-tab-panel is-active" role="tabpanel" aria-labelledby="studio-tab-editor" tabindex="0">
+        <div id="studio-editor" class="studio-tab-panel studio-layout is-active" role="tabpanel" aria-labelledby="studio-tab-editor" tabindex="0">
           <div class="studio-workspace" id="studio-dropzone">
             <aside class="studio-controls" aria-label="Theme controls">
               <details class="studio-group" open>
@@ -758,7 +760,7 @@ dotnet run --project src/WinSpotlight</code></pre>
               <details class="studio-group" open>
                 <summary>Background Image</summary>
                 <div class="control-content control-grid">
-                  <label class="control-label control-span">HTTPS image URL<input class="studio-input" type="url" placeholder="https://example.com/image.jpg" data-image-url></label>
+                  <label class="control-label control-span">HTTPS image URL<input class="studio-input" type="url" placeholder="https://example.com/image.jpg" data-image-url><small>Remote image hosts may see your IP address. Imported themes ask before loading external images.</small></label>
                   <div class="image-drop" id="image-drop" tabindex="0">
                     <strong>Drop an image here</strong><span>or choose a local image — resized to max 900px</span>
                     <button class="studio-button studio-button-quiet" id="upload-image-button" type="button">Choose image</button>
@@ -878,13 +880,13 @@ dotnet run --project src/WinSpotlight</code></pre>
         <div class="studio-tab-panel gallery-panel" id="theme-gallery" role="tabpanel" aria-labelledby="studio-tab-gallery" tabindex="0" hidden>
           <div class="gallery-head">
             <div><p class="section-kicker">Made by the community</p><h3>Community Theme Gallery</h3></div>
-            <a class="studio-button studio-button-quiet" href="https://github.com/efdalgzbyk/WindowsSpotglight/issues/new" target="_blank" rel="noreferrer">Submit a theme</a>
+            <a class="studio-button studio-button-quiet" href="https://github.com/efdalgzbyk/WindowsSpotglight/issues/new" target="_blank" rel="noreferrer">Submit for review</a>
           </div>
           <div class="filter-row" id="gallery-filters" role="group" aria-label="Filter themes by category" data-gallery-filters></div>
           <div class="gallery-grid" id="community-gallery" aria-live="polite"></div>
           <div class="gallery-submit">
-            <p>Want your theme featured? Use HTTPS image links for smaller themes, then submit the exported <code>.wstheme</code> JSON for review.</p>
-            <button class="studio-button studio-button-primary" id="submit-theme-button" type="button">Submit current theme to gallery</button>
+            <p>Submissions are reviewed for validity, image availability, and content. Nothing is published automatically; approved themes are added to the curated gallery index by a maintainer.</p>
+            <button class="studio-button studio-button-primary" id="submit-theme-button" type="button">Submit current theme for review</button>
           </div>
         </div>
       </section>

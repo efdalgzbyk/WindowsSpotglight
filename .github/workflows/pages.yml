@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - master
-      - efdalgzbyk-windows-spotlight-site
     paths:
       - "site/**"
       - ".github/workflows/pages.yml"
@@ -22,6 +21,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/master'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

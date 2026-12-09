@@ -248,9 +248,18 @@
 
   function isAllowedImage(value) {
     if (value.startsWith("https://")) {
-      try { return new URL(value).protocol === "https:"; } catch { return false; }
+      try {
+        const url = new URL(value);
+        return url.protocol === "https:" && !url.username && !url.password;
+      } catch { return false; }
     }
     return /^data:image\/(?:jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value);
+  }
+
+  function confirmRemoteImage(imageUrl) {
+    if (!imageUrl.startsWith("https://")) return true;
+    const url = new URL(imageUrl);
+    return window.confirm(`Load this theme's image from ${url.hostname}? That host receives a request and may see your IP address. Referrer information is not sent.`);
   }
 
   function getPath(target, path) {
@@ -548,6 +557,9 @@
       `- **Category:** ${theme.category}`,
       `- **Author:** ${theme.author}`,
       "- **Image hosting:** HTTPS URL recommended",
+      "- **Review:** Pending maintainer review; this submission is not published automatically.",
+      "",
+      "A maintainer will review the theme JSON, image availability, and content. Only approved themes are manually added to the static gallery index.",
       "",
       "```json",
       json,
@@ -579,6 +591,10 @@
   function loadTheme(input, message = "Theme loaded.") {
     const candidate = clone(input);
     validateTheme(candidate);
+    if (candidate.surface.backgroundImage.startsWith("https://") && !confirmRemoteImage(candidate.surface.backgroundImage)) {
+      candidate.surface.backgroundImage = "";
+      message += " Remote image was not loaded.";
+    }
     theme = candidate;
     syncControls();
     renderPreview();
@@ -596,6 +612,7 @@
       tab.tabIndex = active ? 0 : -1;
     });
     byId("studio-editor").classList.toggle("is-active", name === "editor");
+    byId("studio-editor").hidden = name !== "editor";
     byId("theme-gallery").hidden = name !== "gallery";
     if (shouldScroll) byId("theme-studio").scrollIntoView({ behavior: "smooth", block: "start" });
   }
@@ -619,7 +636,7 @@
   }
 
   async function compressImage(file) {
-    if (!file.type.startsWith("image/")) throw new Error("Choose an image file.");
+    if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type)) throw new Error("Choose a JPEG, PNG, WebP, or GIF image.");
     if (file.size > 20 * 1024 * 1024) throw new Error("Choose an image smaller than 20 MB.");
     let bitmap;
     let source;
@@ -780,9 +797,19 @@
       const response = await fetch("./themes/index.json", { cache: "no-cache" });
       if (!response.ok) throw new Error("Gallery index is not published yet.");
       const data = await response.json();
-      const items = Array.isArray(data) ? data : data.themes;
+      let items;
+      if (Array.isArray(data)) {
+        items = data;
+      } else if (data && typeof data === "object" && data.schemaVersion === 1) {
+        items = data.themes;
+      }
       if (!Array.isArray(items)) throw new Error("Gallery index must contain a themes array.");
-      if (items.length) galleryThemes = items.map((item) => validateTheme(item));
+      if (items.length) {
+        galleryThemes = items.map((item) => {
+          const entry = item && typeof item === "object" && "theme" in item ? item.theme : item;
+          return validateTheme(entry);
+        });
+      }
     } catch {
       galleryThemes = PRESETS;
     }
@@ -806,6 +833,10 @@
   }
 
   function readThemeFromHash() {
+    if (location.hash === "#studio") {
+      activateTab("editor", true);
+      return;
+    }
     if (location.hash === "#theme-gallery") {
       activateTab("gallery");
       window.setTimeout(() => byId("theme-gallery").scrollIntoView({ block: "start" }), 50);
@@ -815,6 +846,7 @@
     const encoded = new URLSearchParams(location.hash.slice("#studio?".length)).get("t");
     if (!encoded) return;
     try {
+      if (encoded.length >= URL_THEME_LIMIT) throw new Error("Share link is too large.");
       const imported = JSON.parse(decodeBase64Url(encoded));
       loadTheme(imported, "Theme loaded from share link.");
       activateTab("editor");
@@ -841,10 +873,15 @@
     }
     try {
       const url = new URL(value);
-      if (url.protocol !== "https:") throw new Error("Use an HTTPS image URL.");
+      if (url.protocol !== "https:" || url.username || url.password) throw new Error("Use an HTTPS image URL without embedded credentials.");
+      if (!confirmRemoteImage(url.href)) {
+        syncControls();
+        setStatus("Remote image loading cancelled.");
+        return;
+      }
       theme.surface.backgroundImage = url.href;
       renderPreview();
-      setStatus("HTTPS image URL applied. The desktop app needs internet access to display it.");
+      setStatus("HTTPS image URL applied. The image host may see your IP address.");
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Enter a valid HTTPS image URL.");
     }
