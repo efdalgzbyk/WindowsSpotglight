@@ -1,0 +1,68 @@
+﻿{
+  "schemaVersion": 1,
+  "id": "nord-sharp-minimal",
+  "name": "Nord Sharp Minimal",
+  "author": "WinSpotlight",
+  "category": "minimal",
+  "layout": {
+    "mode": "unified",
+    "width": 644,
+    "searchBarHeight": 56,
+    "cornerRadius": 4,
+    "resultsCornerRadius": 4,
+    "detachedGap": 10,
+    "borderThickness": 1,
+    "itemHeight": 52
+  },
+  "surface": {
+    "backgroundStart": "#242B3A",
+    "backgroundEnd": "#1E2431",
+    "backgroundAngle": 90,
+    "opacity": 0.96,
+    "backgroundImage": "",
+    "backgroundImageOpacity": 1,
+    "backgroundImageOverlayColor": "#0D0E14",
+    "backgroundImageOverlayOpacity": 0.54,
+    "backgroundImageStretch": "uniformToFill",
+    "backgroundImageBlur": 0,
+    "borderStart": "#3B465E",
+    "borderEnd": "#4C5A78",
+    "borderAngle": 0,
+    "dividerColor": "#2E374B",
+    "footerBackground": "#191E2A",
+    "enableAcrylicBlur": false,
+    "shadowColor": "#000000",
+    "shadowBlur": 26,
+    "shadowOpacity": 0.55
+  },
+  "colors": {
+    "primaryText": "#ECEFF4",
+    "secondaryText": "#9AA7BD",
+    "mutedText": "#69768E",
+    "accent": "#88C0D0",
+    "itemHover": "#2A3346",
+    "itemSelected": "#2E384D",
+    "itemSelectedBorder": "#4C5A78",
+    "keycapBackground": "#2A3346",
+    "keycapBorder": "#3F4B64",
+    "keycapText": "#D8DEE9"
+  },
+  "typography": {
+    "fontFamily": "Segoe UI Variable Text",
+    "searchFontSize": 18,
+    "titleFontSize": 14,
+    "subtitleFontSize": 11.5,
+    "placeholder": "Search apps, files, math, \u003Ecmd, w windows, or /commands..."
+  },
+  "components": {
+    "searchIcon": "search",
+    "selectionStyle": "leftBar",
+    "badgeStyle": "dot",
+    "showFooter": true,
+    "highlightMatches": true
+  },
+  "motion": {
+    "openAnimation": "fade",
+    "durationMs": 100
+  }
+}

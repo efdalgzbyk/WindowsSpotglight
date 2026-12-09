@@ -14,22 +14,23 @@
     <helpers:DoubleToCornerRadiusConverter x:Key="DoubleToBottomCornerRadius" BottomOnly="True" />
 
     <!-- Dynamic Theme Palette (updated at runtime by ThemeService) -->
-    <SolidColorBrush x:Key="CardBackgroundBrush" Color="#EB1E1E22" />
-    <SolidColorBrush x:Key="CardFooterBrush" Color="#F217171B" />
-    <SolidColorBrush x:Key="CardBorderBrush" Color="#33333A" />
-    <SolidColorBrush x:Key="DividerBrush" Color="#2A2A32" />
+    <SolidColorBrush x:Key="CardBackgroundBrush" Color="#EB1E1E24" />
+    <SolidColorBrush x:Key="CardFooterBrush" Color="#F216171E" />
+    <SolidColorBrush x:Key="CardBorderBrush" Color="#3A3B48" />
+    <SolidColorBrush x:Key="DividerBrush" Color="#2A2B36" />
     <SolidColorBrush x:Key="PrimaryTextBrush" Color="#F4F4F6" />
-    <SolidColorBrush x:Key="SecondaryTextBrush" Color="#8E8E98" />
+    <SolidColorBrush x:Key="SecondaryTextBrush" Color="#8E8E9A" />
     <SolidColorBrush x:Key="MutedTextBrush" Color="#5D5D68" />
     <SolidColorBrush x:Key="AccentBrush" Color="#6366F1" />
-    <SolidColorBrush x:Key="ItemHoverBrush" Color="#26262E" />
-    <SolidColorBrush x:Key="ItemSelectedBrush" Color="#2D2D38" />
-    <SolidColorBrush x:Key="ItemSelectedBorderBrush" Color="#424252" />
-    <SolidColorBrush x:Key="KeycapBackgroundBrush" Color="#26262E" />
-    <SolidColorBrush x:Key="KeycapBorderBrush" Color="#3A3A44" />
+    <SolidColorBrush x:Key="ItemHoverBrush" Color="#262630" />
+    <SolidColorBrush x:Key="ItemSelectedBrush" Color="#2D2E3C" />
+    <SolidColorBrush x:Key="ItemSelectedBorderBrush" Color="#44455A" />
+    <SolidColorBrush x:Key="KeycapBackgroundBrush" Color="#262630" />
+    <SolidColorBrush x:Key="KeycapBorderBrush" Color="#3A3B48" />
     <SolidColorBrush x:Key="KeycapTextBrush" Color="#A1A1AA" />
     <SolidColorBrush x:Key="ClearButtonBackgroundBrush" Color="#2A2A32" />
     <SolidColorBrush x:Key="ScrollThumbBrush" Color="#3F3F4A" />
+    <SolidColorBrush x:Key="ImageScrimBrush" Color="#880D0E14" />
 
     <!-- Keycap Pill Border -->
     <Style x:Key="KeycapBorderStyle" TargetType="Border">
@@ -77,7 +78,7 @@
         </Setter>
     </Style>
 
-    <!-- Result ListBoxItem Style -->
+    <!-- Result ListBoxItem Style supporting leftBar, filledPill, glowOutline, and minimal selection modes -->
     <Style x:Key="ResultListBoxItemStyle" TargetType="ListBoxItem">
         <Setter Property="Focusable" Value="False" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -87,37 +88,78 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ListBoxItem">
-                    <Border x:Name="ItemBorder"
-                            Height="54"
-                            CornerRadius="9"
-                            Background="Transparent"
-                            BorderBrush="Transparent"
-                            BorderThickness="1"
-                            SnapsToDevicePixels="True">
-                        <Grid>
-                            <Border x:Name="SelectionAccent"
-                                    Width="3"
-                                    Height="24"
-                                    HorizontalAlignment="Left"
-                                    VerticalAlignment="Center"
-                                    Margin="3,0,0,0"
-                                    CornerRadius="1.5"
-                                    Background="{DynamicResource AccentBrush}"
-                                    Visibility="Collapsed" />
-                            <ContentPresenter Margin="10,0,12,0"
-                                              VerticalAlignment="Center" />
-                        </Grid>
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource ItemHoverBrush}" />
-                        </Trigger>
-                        <Trigger Property="IsSelected" Value="True">
-                            <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource ItemSelectedBrush}" />
-                            <Setter TargetName="ItemBorder" Property="BorderBrush" Value="{DynamicResource ItemSelectedBorderBrush}" />
-                            <Setter TargetName="SelectionAccent" Property="Visibility" Value="Visible" />
-                        </Trigger>
-                    </ControlTemplate.Triggers>
+                        <Border x:Name="ItemBorder"
+                                Height="{Binding DataContext.ItemHeight, RelativeSource={RelativeSource AncestorType=ListBox}, FallbackValue=54}"
+                                CornerRadius="9"
+                                Background="Transparent"
+                                BorderBrush="Transparent"
+                                BorderThickness="1"
+                                SnapsToDevicePixels="True">
+                            <Grid>
+                                <Border x:Name="SelectionAccent"
+                                        Width="3"
+                                        Height="24"
+                                        HorizontalAlignment="Left"
+                                        VerticalAlignment="Center"
+                                        Margin="3,0,0,0"
+                                        CornerRadius="1.5"
+                                        Background="{DynamicResource AccentBrush}"
+                                        Visibility="Collapsed" />
+                                <ContentPresenter Margin="10,0,12,0"
+                                                  VerticalAlignment="Center" />
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource ItemHoverBrush}" />
+                            </Trigger>
+
+                            <!-- Default leftBar selection -->
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="True" />
+                                    <Condition Binding="{Binding DataContext.SelectionStyle, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="leftBar" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource ItemSelectedBrush}" />
+                                <Setter TargetName="ItemBorder" Property="BorderBrush" Value="{DynamicResource ItemSelectedBorderBrush}" />
+                                <Setter TargetName="SelectionAccent" Property="Visibility" Value="Visible" />
+                            </MultiDataTrigger>
+
+                            <!-- filledPill selection -->
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="True" />
+                                    <Condition Binding="{Binding DataContext.SelectionStyle, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="filledPill" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource ItemSelectedBrush}" />
+                                <Setter TargetName="ItemBorder" Property="BorderBrush" Value="{DynamicResource ItemSelectedBorderBrush}" />
+                                <Setter TargetName="ItemBorder" Property="CornerRadius" Value="13" />
+                                <Setter TargetName="SelectionAccent" Property="Visibility" Value="Collapsed" />
+                            </MultiDataTrigger>
+
+                            <!-- glowOutline selection -->
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="True" />
+                                    <Condition Binding="{Binding DataContext.SelectionStyle, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="glowOutline" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource ItemSelectedBrush}" />
+                                <Setter TargetName="ItemBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                <Setter TargetName="ItemBorder" Property="BorderThickness" Value="1.4" />
+                                <Setter TargetName="SelectionAccent" Property="Visibility" Value="Collapsed" />
+                            </MultiDataTrigger>
+
+                            <!-- minimal selection -->
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="True" />
+                                    <Condition Binding="{Binding DataContext.SelectionStyle, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="minimal" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource ItemSelectedBrush}" />
+                                <Setter TargetName="ItemBorder" Property="BorderBrush" Value="Transparent" />
+                                <Setter TargetName="SelectionAccent" Property="Visibility" Value="Collapsed" />
+                            </MultiDataTrigger>
+                        </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>

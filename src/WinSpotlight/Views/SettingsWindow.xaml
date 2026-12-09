@@ -1,11 +1,14 @@
 <Window x:Class="WinSpotlight.Views.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="WinSpotlight — Settings &amp; Personalization"
-        Width="860"
-        Height="640"
-        MinWidth="760"
-        MinHeight="560"
+        Title="WinSpotlight — Theme Studio &amp; Settings"
+        Width="920"
+        Height="680"
+        MinWidth="800"
+        MinHeight="580"
+        AllowDrop="True"
+        DragOver="Window_DragOver"
+        Drop="Window_Drop"
         WindowStartupLocation="CenterScreen"
         Background="#141418"
         Foreground="#F4F4F6"
@@ -46,7 +49,7 @@
         </Style>
 
         <Style x:Key="SectionTitleStyle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontSize" Value="14.5" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Foreground" Value="#F4F4F6" />
             <Setter Property="Margin" Value="0,0,0,8" />
@@ -63,9 +66,9 @@
             <Setter Property="Foreground" Value="#E4E4EA" />
             <Setter Property="BorderBrush" Value="#32323E" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Padding" Value="14,8" />
+            <Setter Property="Padding" Value="13,7" />
             <Setter Property="Margin" Value="0,0,8,8" />
-            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="FontSize" Value="12" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
@@ -106,7 +109,7 @@
 
         <Grid Grid.Row="0">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="210" />
+                <ColumnDefinition Width="220" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
@@ -118,24 +121,29 @@
                     Padding="14,18">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Top" Margin="6,0,0,22">
-                        <TextBlock Text="WinSpotlight"
-                                   FontSize="17"
-                                   FontWeight="Bold"
-                                   Foreground="#F4F4F6" />
-                        <TextBlock Text="v2.0 Personalization"
-                                   FontSize="11.5"
-                                   Foreground="#71717F"
-                                   Margin="0,2,0,0" />
+                        <TextBlock Text="WinSpotlight" FontSize="17" FontWeight="Bold" Foreground="#F4F4F6" />
+                        <TextBlock Text="v3.0 Optimized" FontSize="11.5" Foreground="#34D399" Margin="0,2,0,0" />
+                    </StackPanel>
+
+                    <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                        <Button Content="Open Web Theme Studio ↗"
+                                Command="{Binding OpenWebStudioCommand}"
+                                Style="{StaticResource SettingsSecondaryButtonStyle}"
+                                HorizontalContentAlignment="Center"
+                                ToolTip="Design and share themes online at efdalgzbyk.github.io/WindowsSpotglight" />
+                        <TextBlock Text="Drop any .wstheme file here to import"
+                                   Foreground="#676775"
+                                   FontSize="10.5"
+                                   TextAlignment="Center"
+                                   Margin="0,8,0,0" />
                     </StackPanel>
 
                     <StackPanel DockPanel.Dock="Top">
-                        <Button Content="Appearance &amp; Shape"
-                                Command="{Binding SelectTabCommand}"
-                                CommandParameter="Appearance">
+                        <Button Content="Theme Gallery (.wstheme)" Command="{Binding SelectTabCommand}" CommandParameter="Themes">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource NavItemButtonStyle}">
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsAppearanceTab}" Value="True">
+                                        <DataTrigger Binding="{Binding IsThemesTab}" Value="True">
                                             <Setter Property="Background" Value="#242430" />
                                             <Setter Property="Foreground" Value="#FFFFFF" />
                                             <Setter Property="FontWeight" Value="SemiBold" />
@@ -144,9 +152,20 @@
                                 </Style>
                             </Button.Style>
                         </Button>
-                        <Button Content="General &amp; Hotkey"
-                                Command="{Binding SelectTabCommand}"
-                                CommandParameter="General">
+                        <Button Content="Customize &amp; Backdrop" Command="{Binding SelectTabCommand}" CommandParameter="Customize">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource NavItemButtonStyle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsCustomizeTab}" Value="True">
+                                            <Setter Property="Background" Value="#242430" />
+                                            <Setter Property="Foreground" Value="#FFFFFF" />
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <Button Content="General &amp; Hotkey" Command="{Binding SelectTabCommand}" CommandParameter="General">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource NavItemButtonStyle}">
                                     <Style.Triggers>
@@ -159,9 +178,7 @@
                                 </Style>
                             </Button.Style>
                         </Button>
-                        <Button Content="Folders &amp; Indexing"
-                                Command="{Binding SelectTabCommand}"
-                                CommandParameter="Folders">
+                        <Button Content="Folders &amp; Indexing" Command="{Binding SelectTabCommand}" CommandParameter="Folders">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource NavItemButtonStyle}">
                                     <Style.Triggers>
@@ -174,9 +191,7 @@
                                 </Style>
                             </Button.Style>
                         </Button>
-                        <Button Content="Web Shortcuts"
-                                Command="{Binding SelectTabCommand}"
-                                CommandParameter="Web">
+                        <Button Content="Web Shortcuts" Command="{Binding SelectTabCommand}" CommandParameter="Web">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource NavItemButtonStyle}">
                                     <Style.Triggers>
@@ -194,187 +209,305 @@
             </Border>
 
             <!-- Right Tab Content -->
-            <ScrollViewer Grid.Column="1"
-                          VerticalScrollBarVisibility="Auto"
-                          Padding="26,22">
+            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Padding="26,20">
                 <Grid>
-                    <!-- TAB 1: APPEARANCE & SHAPE -->
-                    <StackPanel Visibility="{Binding IsAppearanceTab, Converter={StaticResource BoolToVis}}">
-                        <TextBlock Text="Appearance &amp; Search Bar Shape"
-                                   FontSize="20"
-                                   FontWeight="Bold"
-                                   Foreground="#F4F4F6"
-                                   Margin="0,0,0,4" />
-                        <TextBlock Text="Pick a shape preset, theme, and accent color — changes preview live below."
-                                   Foreground="#8E8E98"
-                                   FontSize="12.5"
-                                   Margin="0,0,0,16" />
+                    <!-- TAB 1: THEME GALLERY (.wstheme MANAGER) -->
+                    <StackPanel Visibility="{Binding IsThemesTab, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="Theme Gallery &amp; .wstheme Manager" FontSize="20" FontWeight="Bold" Foreground="#F4F4F6" Margin="0,0,0,4" />
+                        <TextBlock Text="Pick from 9 curated themes (including Anime, JDM Cars &amp; Gaming backdrops) or import community .wstheme designs."
+                                   Foreground="#8E8E98" FontSize="12.5" TextWrapping="Wrap" Margin="0,0,0,16" />
 
-                        <!-- Live Interactive Mini Search Bar Preview -->
-                        <Border CornerRadius="12"
-                                Padding="22,18"
-                                Margin="0,0,0,20"
-                                BorderBrush="#262632"
-                                BorderThickness="1">
+                        <!-- Live Mini Preview (Supports Background Image + Blur + Scrim + Gradient Border!) -->
+                        <Border CornerRadius="12" Padding="22,18" Margin="0,0,0,16" BorderBrush="#262632" BorderThickness="1">
                             <Border.Background>
                                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                    <GradientStop Color="#121626" Offset="0" />
-                                    <GradientStop Color="#1B1F36" Offset="0.5" />
-                                    <GradientStop Color="#101B29" Offset="1" />
+                                    <GradientStop Color="#101320" Offset="0" />
+                                    <GradientStop Color="#181C30" Offset="0.5" />
+                                    <GradientStop Color="#0D1622" Offset="1" />
                                 </LinearGradientBrush>
                             </Border.Background>
 
                             <Border Background="{Binding PreviewCardBackground}"
                                     BorderBrush="{Binding PreviewCardBorder}"
-                                    BorderThickness="1"
+                                    BorderThickness="{Binding PreviewBorderThickness}"
                                     CornerRadius="{Binding PreviewCornerRadius}"
-                                    MaxWidth="520"
+                                    MaxWidth="540"
                                     HorizontalAlignment="Stretch">
-                                <StackPanel>
-                                    <Grid Height="{Binding SearchBarHeight}" Margin="16,0">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <Path Grid.Column="0"
-                                              Data="M15.5,14 H14.71 L14.43,13.73 A6.471,6.471 0 0,0 16,9.5 A6.5,6.5 0 1,0 9.5,16 A6.471,6.471 0 0,0 13.73,14.43 L14,14.71 V15.5 L19,20.49 L20.49,19 L15.5,14 Z M9.5,14 A4.5,4.5 0 1,1 14,9.5 A4.494,4.494 0 0,1 9.5,14 Z"
-                                              Fill="{Binding PreviewSecondaryText}"
-                                              Width="16" Height="16" Stretch="Uniform"
-                                              Margin="0,0,10,0" VerticalAlignment="Center" />
-                                        <TextBlock Grid.Column="1"
-                                                   Text="100 usd to try"
-                                                   Foreground="{Binding PreviewPrimaryText}"
-                                                   FontSize="15"
-                                                   VerticalAlignment="Center" />
-                                        <Border Grid.Column="2"
-                                                Background="#22FFFFFF"
-                                                CornerRadius="5"
-                                                Padding="6,2"
-                                                VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding ShapePreset}"
-                                                       Foreground="{Binding PreviewAccentBrush}"
-                                                       FontSize="10.5"
-                                                       FontWeight="SemiBold" />
-                                        </Border>
-                                    </Grid>
-                                    <Border Height="1" Background="{Binding PreviewCardBorder}" Opacity="0.6" />
-                                    <Border Margin="8,6,8,8"
-                                            Padding="10,8"
-                                            CornerRadius="7"
-                                            Background="{Binding PreviewSelectedRow}">
-                                        <Grid>
+                                <Grid>
+                                    <Border IsHitTestVisible="False"
+                                            CornerRadius="{Binding PreviewInnerCornerRadius}"
+                                            ClipToBounds="True"
+                                            Effect="{Binding PreviewImageBlurEffect}"
+                                            Visibility="{Binding HasPreviewImage, Converter={StaticResource BoolToVis}}">
+                                        <Border.Background>
+                                            <ImageBrush ImageSource="{Binding PreviewBackgroundImage}"
+                                                        Stretch="UniformToFill"
+                                                        Opacity="{Binding BackgroundImageOpacity}" />
+                                        </Border.Background>
+                                    </Border>
+                                    <Border IsHitTestVisible="False"
+                                            CornerRadius="{Binding PreviewInnerCornerRadius}"
+                                            Background="{Binding PreviewImageScrimBrush}"
+                                            Visibility="{Binding HasPreviewImage, Converter={StaticResource BoolToVis}}" />
+
+                                    <StackPanel>
+                                        <Grid Height="48" Margin="16,0">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="Auto" />
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
-                                            <Border Grid.Column="0" Width="3" Height="18" CornerRadius="1.5"
-                                                    Background="{Binding PreviewAccentBrush}" Margin="0,0,10,0" />
-                                            <StackPanel Grid.Column="1">
-                                                <TextBlock Text="3,550.00 TRY"
-                                                           Foreground="{Binding PreviewPrimaryText}"
-                                                           FontWeight="SemiBold" FontSize="13" />
-                                                <TextBlock Text="100 USD = 3,550.00 TRY — Press Enter to copy"
-                                                           Foreground="{Binding PreviewSecondaryText}"
-                                                           FontSize="10.5" />
-                                            </StackPanel>
-                                            <Border Grid.Column="2" Background="#18332B" CornerRadius="5" Padding="7,2" VerticalAlignment="Center">
-                                                <TextBlock Text="Calculator" Foreground="#34D399" FontSize="10" FontWeight="SemiBold" />
+                                            <Path Grid.Column="0"
+                                                  Data="{Binding PreviewSearchIconData}"
+                                                  Fill="{Binding PreviewAccentBrush}"
+                                                  Width="16" Height="16" Stretch="Uniform"
+                                                  Margin="0,0,10,0" VerticalAlignment="Center"
+                                                  Visibility="{Binding PreviewHasSearchIcon, Converter={StaticResource BoolToVis}}" />
+                                            <TextBlock Grid.Column="1"
+                                                       Text="100 usd to try"
+                                                       FontFamily="{Binding PreviewFontFamily}"
+                                                       Foreground="{Binding PreviewPrimaryText}"
+                                                       FontSize="15" VerticalAlignment="Center" />
+                                            <Border Grid.Column="2" Background="#28FFFFFF" CornerRadius="5" Padding="7,2.5" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding LayoutModeLabel}" Foreground="{Binding PreviewAccentBrush}" FontSize="10.5" FontWeight="SemiBold" />
                                             </Border>
                                         </Grid>
-                                    </Border>
-                                </StackPanel>
+                                        <Border Height="1" Background="{Binding PreviewCardBorder}" Opacity="0.45" />
+                                        <Border Margin="8,6,8,8" Padding="10,8" CornerRadius="8" Background="{Binding PreviewSelectedRow}">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <Border Grid.Column="0" Width="3" Height="18" CornerRadius="1.5"
+                                                        Background="{Binding PreviewAccentBrush}" Margin="0,0,10,0" />
+                                                <StackPanel Grid.Column="1">
+                                                    <TextBlock Text="{Binding ThemeName}" FontFamily="{Binding PreviewFontFamily}"
+                                                               Foreground="{Binding PreviewPrimaryText}" FontWeight="SemiBold" FontSize="13" />
+                                                    <TextBlock Text="Live .wstheme preview — click Save &amp; Apply below"
+                                                               FontFamily="{Binding PreviewFontFamily}"
+                                                               Foreground="{Binding PreviewSecondaryText}" FontSize="10.5" />
+                                                </StackPanel>
+                                                <Border Grid.Column="2" Background="#18332B" CornerRadius="5" Padding="7,2" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding ThemeCategory}" Foreground="#34D399" FontSize="10" FontWeight="SemiBold" />
+                                                </Border>
+                                            </Grid>
+                                        </Border>
+                                    </StackPanel>
+                                </Grid>
                             </Border>
                         </Border>
 
-                        <!-- Search Bar Shape Presets -->
-                        <TextBlock Text="Search Bar Shape Preset" Style="{StaticResource SectionTitleStyle}" />
-                        <WrapPanel Margin="0,0,0,12">
-                            <Button Content="Spotlight (Classic)" Command="{Binding ApplyShapePresetCommand}" CommandParameter="Spotlight" Style="{StaticResource PresetChipStyle}" />
-                            <Button Content="Pill (Capsule 28px)" Command="{Binding ApplyShapePresetCommand}" CommandParameter="Pill" Style="{StaticResource PresetChipStyle}" />
-                            <Button Content="Sharp (Minimal 4px)" Command="{Binding ApplyShapePresetCommand}" CommandParameter="Sharp" Style="{StaticResource PresetChipStyle}" />
-                            <Button Content="Compact (Slim)" Command="{Binding ApplyShapePresetCommand}" CommandParameter="Compact" Style="{StaticResource PresetChipStyle}" />
-                            <Button Content="Wide (Developer)" Command="{Binding ApplyShapePresetCommand}" CommandParameter="Wide" Style="{StaticResource PresetChipStyle}" />
+                        <!-- Theme Management Action Buttons -->
+                        <WrapPanel Margin="0,0,0,14">
+                            <Button Content="Import .wstheme..." Click="ImportThemeButton_Click" Style="{StaticResource SettingsPrimaryButtonStyle}" Margin="0,0,8,8" />
+                            <Button Content="Export .wstheme..." Click="ExportThemeButton_Click" Style="{StaticResource SettingsSecondaryButtonStyle}" Margin="0,0,8,8" />
+                            <Button Content="Save Current as Custom" Command="{Binding SaveAsCustomThemeCommand}" Style="{StaticResource SettingsSecondaryButtonStyle}" Margin="0,0,8,8" />
+                            <Button Content="Delete Custom" Command="{Binding DeleteSelectedThemeCommand}" Style="{StaticResource SettingsSecondaryButtonStyle}" Margin="0,0,8,8" />
                         </WrapPanel>
 
-                        <!-- Theme Presets -->
-                        <TextBlock Text="Color Theme" Style="{StaticResource SectionTitleStyle}" />
-                        <WrapPanel Margin="0,0,0,12">
-                            <Button Content="Midnight Dark" Command="{Binding SelectThemeCommand}" CommandParameter="Midnight" Style="{StaticResource PresetChipStyle}" />
-                            <Button Content="Obsidian" Command="{Binding SelectThemeCommand}" CommandParameter="Obsidian" Style="{StaticResource PresetChipStyle}" />
-                            <Button Content="Nord Slate" Command="{Binding SelectThemeCommand}" CommandParameter="Nord" Style="{StaticResource PresetChipStyle}" />
-                            <Button Content="Frosted Light" Command="{Binding SelectThemeCommand}" CommandParameter="Light" Style="{StaticResource PresetChipStyle}" />
-                        </WrapPanel>
+                        <!-- Installed & Built-in Themes List -->
+                        <TextBlock Text="Installed &amp; Showcase Themes" Style="{StaticResource SectionTitleStyle}" />
+                        <ListBox ItemsSource="{Binding AvailableThemes}"
+                                 SelectedItem="{Binding SelectedGalleryTheme, Mode=TwoWay}"
+                                 HorizontalContentAlignment="Stretch"
+                                 Height="230"
+                                 Background="#18181F"
+                                 BorderBrush="#2C2C38"
+                                 BorderThickness="1"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="6,5">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
 
-                        <!-- Accent Swatches -->
-                        <TextBlock Text="Accent Color" Style="{StaticResource SectionTitleStyle}" />
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,18">
-                            <Button Width="30" Height="30" Margin="0,0,10,0" Cursor="Hand" Command="{Binding SelectAccentCommand}" CommandParameter="#6366F1" ToolTip="Indigo">
-                                <Button.Template><ControlTemplate TargetType="Button"><Border Background="#6366F1" CornerRadius="15" BorderBrush="#FFFFFF" BorderThickness="1.5" /></ControlTemplate></Button.Template>
-                            </Button>
-                            <Button Width="30" Height="30" Margin="0,0,10,0" Cursor="Hand" Command="{Binding SelectAccentCommand}" CommandParameter="#38BDF8" ToolTip="Sky Blue">
-                                <Button.Template><ControlTemplate TargetType="Button"><Border Background="#38BDF8" CornerRadius="15" BorderBrush="#FFFFFF" BorderThickness="1.5" /></ControlTemplate></Button.Template>
-                            </Button>
-                            <Button Width="30" Height="30" Margin="0,0,10,0" Cursor="Hand" Command="{Binding SelectAccentCommand}" CommandParameter="#10B981" ToolTip="Emerald">
-                                <Button.Template><ControlTemplate TargetType="Button"><Border Background="#10B981" CornerRadius="15" BorderBrush="#FFFFFF" BorderThickness="1.5" /></ControlTemplate></Button.Template>
-                            </Button>
-                            <Button Width="30" Height="30" Margin="0,0,10,0" Cursor="Hand" Command="{Binding SelectAccentCommand}" CommandParameter="#F43F5E" ToolTip="Rose">
-                                <Button.Template><ControlTemplate TargetType="Button"><Border Background="#F43F5E" CornerRadius="15" BorderBrush="#FFFFFF" BorderThickness="1.5" /></ControlTemplate></Button.Template>
-                            </Button>
-                            <Button Width="30" Height="30" Margin="0,0,10,0" Cursor="Hand" Command="{Binding SelectAccentCommand}" CommandParameter="#F59E0B" ToolTip="Amber">
-                                <Button.Template><ControlTemplate TargetType="Button"><Border Background="#F59E0B" CornerRadius="15" BorderBrush="#FFFFFF" BorderThickness="1.5" /></ControlTemplate></Button.Template>
-                            </Button>
-                            <Button Width="30" Height="30" Margin="0,0,10,0" Cursor="Hand" Command="{Binding SelectAccentCommand}" CommandParameter="#A855F7" ToolTip="Violet">
-                                <Button.Template><ControlTemplate TargetType="Button"><Border Background="#A855F7" CornerRadius="15" BorderBrush="#FFFFFF" BorderThickness="1.5" /></ControlTemplate></Button.Template>
-                            </Button>
+                                        <Border Grid.Column="0" Width="14" Height="14" CornerRadius="7"
+                                                Background="{Binding Colors.Accent}" Margin="0,0,12,0" VerticalAlignment="Center" />
+
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}" Foreground="#F4F4F6" FontWeight="SemiBold" FontSize="13.5" />
+                                            <TextBlock Text="{Binding Author, StringFormat='by {0}'}" Foreground="#8E8E98" FontSize="11" />
+                                        </StackPanel>
+
+                                        <Border Grid.Column="2" Background="#242434" CornerRadius="5" Padding="7,2" Margin="0,0,8,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Layout.Mode}" Foreground="#A5B4FC" FontSize="10.5" FontWeight="SemiBold" />
+                                        </Border>
+
+                                        <Border Grid.Column="3" Background="#1D2E2A" CornerRadius="5" Padding="7,2" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Category}" Foreground="#34D399" FontSize="10.5" FontWeight="SemiBold" />
+                                        </Border>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </StackPanel>
+
+                    <!-- TAB 2: CUSTOMIZE ACTIVE THEME & BACKGROUND IMAGE -->
+                    <StackPanel Visibility="{Binding IsCustomizeTab, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="Customize Design &amp; Background Image" FontSize="20" FontWeight="Bold" Foreground="#F4F4F6" Margin="0,0,0,4" />
+                        <TextBlock Text="Fine-tune your active theme's silhouette, Anime/Car/Gaming wallpaper backdrop, gradient rim, font, and animation."
+                                   Foreground="#8E8E98" FontSize="12.5" Margin="0,0,0,16" />
+
+                        <!-- Background Image Studio -->
+                        <TextBlock Text="Background Image (Anime, Cars, Gaming, or Local Photo)" Style="{StaticResource SectionTitleStyle}" />
+                        <Border Background="#1B1B22" BorderBrush="#2C2C38" BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,0,0,16">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Grid.Column="0" Text="{Binding BackgroundImage, UpdateSourceTrigger=PropertyChanged}"
+                                             Style="{StaticResource SettingsInputBoxStyle}"
+                                             ToolTip="Local path, builtin://tokyo-rain, or https:// image URL" Margin="0,0,8,0" />
+                                    <Button Grid.Column="1" Content="Browse Image..." Click="BrowseImageButton_Click"
+                                            Style="{StaticResource SettingsPrimaryButtonStyle}" Margin="0,0,8,0" />
+                                    <Button Grid.Column="2" Content="Remove" Command="{Binding ClearBackgroundImageCommand}"
+                                            Style="{StaticResource SettingsSecondaryButtonStyle}" />
+                                </Grid>
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="155" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="56" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="30" />
+                                        <RowDefinition Height="30" />
+                                        <RowDefinition Height="30" />
+                                    </Grid.RowDefinitions>
+
+                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Image Opacity" Style="{StaticResource FieldLabelStyle}" />
+                                    <Slider Grid.Row="0" Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding BackgroundImageOpacity}" TickFrequency="0.05" IsSnapToTickEnabled="True" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Row="0" Grid.Column="2" Text="{Binding ImageOpacityLabel}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+
+                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Image Blur" Style="{StaticResource FieldLabelStyle}" />
+                                    <Slider Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="20" Value="{Binding BackgroundImageBlur}" TickFrequency="0.5" IsSnapToTickEnabled="True" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding ImageBlurLabel}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+
+                                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Dark Readability Scrim" Style="{StaticResource FieldLabelStyle}" />
+                                    <Slider Grid.Row="2" Grid.Column="1" Minimum="0" Maximum="0.95" Value="{Binding BackgroundImageOverlayOpacity}" TickFrequency="0.02" IsSnapToTickEnabled="True" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Row="2" Grid.Column="2" Text="{Binding ScrimOpacityLabel}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Shape & Layout -->
+                        <TextBlock Text="Silhouette &amp; Shape Presets" Style="{StaticResource SectionTitleStyle}" />
+                        <WrapPanel Margin="0,0,0,8">
+                            <Button Content="Spotlight (16px)" Command="{Binding ApplyShapePresetCommand}" CommandParameter="Spotlight" Style="{StaticResource PresetChipStyle}" />
+                            <Button Content="Pill Detached (28px)" Command="{Binding ApplyShapePresetCommand}" CommandParameter="Pill" Style="{StaticResource PresetChipStyle}" />
+                            <Button Content="Sharp (4px)" Command="{Binding ApplyShapePresetCommand}" CommandParameter="Sharp" Style="{StaticResource PresetChipStyle}" />
+                            <Button Content="Compact" Command="{Binding ApplyShapePresetCommand}" CommandParameter="Compact" Style="{StaticResource PresetChipStyle}" />
+                            <Button Content="Wide (780px)" Command="{Binding ApplyShapePresetCommand}" CommandParameter="Wide" Style="{StaticResource PresetChipStyle}" />
+                        </WrapPanel>
+                        <CheckBox Content="Detached Floating Mode (separate search bar capsule &amp; results card)" IsChecked="{Binding IsDetachedMode}" Style="{StaticResource DarkCheckBoxStyle}" />
+
+                        <!-- Gradient Rim & Accent -->
+                        <TextBlock Text="Border Rim &amp; Accent Color" Style="{StaticResource SectionTitleStyle}" Margin="0,12,0,8" />
+                        <WrapPanel Margin="0,0,0,8">
+                            <Button Content="Subtle Slate" Command="{Binding ApplyBorderGradientCommand}" CommandParameter="#3C3D4A|#3C3D4A|#000000" Style="{StaticResource PresetChipStyle}" />
+                            <Button Content="Cyberpunk Pink→Cyan" Command="{Binding ApplyBorderGradientCommand}" CommandParameter="#EC4899|#22D3EE|#EC4899" Style="{StaticResource PresetChipStyle}" />
+                            <Button Content="JDM Crimson→Sky" Command="{Binding ApplyBorderGradientCommand}" CommandParameter="#F43F5E|#38BDF8|#E11D48" Style="{StaticResource PresetChipStyle}" />
+                            <Button Content="Rift Emerald→Violet" Command="{Binding ApplyBorderGradientCommand}" CommandParameter="#34D399|#A855F7|#10B981" Style="{StaticResource PresetChipStyle}" />
+                            <Button Content="Aurora Purple" Command="{Binding ApplyBorderGradientCommand}" CommandParameter="#8B5CF6|#38BDF8|#7C3AED" Style="{StaticResource PresetChipStyle}" />
+                        </WrapPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                            <Button Width="28" Height="28" Margin="0,0,9,0" Cursor="Hand" Command="{Binding SelectAccentCommand}" CommandParameter="#6366F1"><Button.Template><ControlTemplate TargetType="Button"><Border Background="#6366F1" CornerRadius="14" BorderBrush="#FFFFFF" BorderThickness="1.5" /></ControlTemplate></Button.Template></Button>
+                            <Button Width="28" Height="28" Margin="0,0,9,0" Cursor="Hand" Command="{Binding SelectAccentCommand}" CommandParameter="#38BDF8"><Button.Template><ControlTemplate TargetType="Button"><Border Background="#38BDF8" CornerRadius="14" BorderBrush="#FFFFFF" BorderThickness="1.5" /></ControlTemplate></Button.Template></Button>
+                            <Button Width="28" Height="28" Margin="0,0,9,0" Cursor="Hand" Command="{Binding SelectAccentCommand}" CommandParameter="#34D399"><Button.Template><ControlTemplate TargetType="Button"><Border Background="#34D399" CornerRadius="14" BorderBrush="#FFFFFF" BorderThickness="1.5" /></ControlTemplate></Button.Template></Button>
+                            <Button Width="28" Height="28" Margin="0,0,9,0" Cursor="Hand" Command="{Binding SelectAccentCommand}" CommandParameter="#F472B6"><Button.Template><ControlTemplate TargetType="Button"><Border Background="#F472B6" CornerRadius="14" BorderBrush="#FFFFFF" BorderThickness="1.5" /></ControlTemplate></Button.Template></Button>
+                            <Button Width="28" Height="28" Margin="0,0,9,0" Cursor="Hand" Command="{Binding SelectAccentCommand}" CommandParameter="#FB7185"><Button.Template><ControlTemplate TargetType="Button"><Border Background="#FB7185" CornerRadius="14" BorderBrush="#FFFFFF" BorderThickness="1.5" /></ControlTemplate></Button.Template></Button>
+                            <Button Width="28" Height="28" Margin="0,0,9,0" Cursor="Hand" Command="{Binding SelectAccentCommand}" CommandParameter="#F59E0B"><Button.Template><ControlTemplate TargetType="Button"><Border Background="#F59E0B" CornerRadius="14" BorderBrush="#FFFFFF" BorderThickness="1.5" /></ControlTemplate></Button.Template></Button>
+                            <Button Width="28" Height="28" Margin="0,0,9,0" Cursor="Hand" Command="{Binding SelectAccentCommand}" CommandParameter="#C084FC"><Button.Template><ControlTemplate TargetType="Button"><Border Background="#C084FC" CornerRadius="14" BorderBrush="#FFFFFF" BorderThickness="1.5" /></ControlTemplate></Button.Template></Button>
                         </StackPanel>
 
-                        <!-- Fine-Tune Geometry Sliders -->
-                        <TextBlock Text="Fine-Tune Dimensions" Style="{StaticResource SectionTitleStyle}" />
-                        <Grid Margin="0,0,0,16">
+                        <!-- Dimensions & Effects Sliders -->
+                        <Grid Margin="0,0,0,14">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="150" />
+                                <ColumnDefinition Width="155" />
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="64" />
+                                <ColumnDefinition Width="58" />
                             </Grid.ColumnDefinitions>
                             <Grid.RowDefinitions>
-                                <RowDefinition Height="34" />
-                                <RowDefinition Height="34" />
-                                <RowDefinition Height="34" />
-                                <RowDefinition Height="34" />
+                                <RowDefinition Height="30" />
+                                <RowDefinition Height="30" />
+                                <RowDefinition Height="30" />
+                                <RowDefinition Height="30" />
+                                <RowDefinition Height="30" />
                             </Grid.RowDefinitions>
 
                             <TextBlock Grid.Row="0" Grid.Column="0" Text="Corner Radius" Style="{StaticResource FieldLabelStyle}" />
                             <Slider Grid.Row="0" Grid.Column="1" Minimum="0" Maximum="32" Value="{Binding CornerRadius}" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center" />
-                            <TextBlock Grid.Row="0" Grid.Column="2" Text="{Binding CornerRadiusLabel}" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="#E4E4EA" />
+                            <TextBlock Grid.Row="0" Grid.Column="2" Text="{Binding CornerRadiusLabel}" HorizontalAlignment="Right" VerticalAlignment="Center" />
 
-                            <TextBlock Grid.Row="1" Grid.Column="0" Text="Search Bar Width" Style="{StaticResource FieldLabelStyle}" />
+                            <TextBlock Grid.Row="1" Grid.Column="0" Text="Card Width" Style="{StaticResource FieldLabelStyle}" />
                             <Slider Grid.Row="1" Grid.Column="1" Minimum="500" Maximum="860" Value="{Binding CardWidth}" TickFrequency="10" IsSnapToTickEnabled="True" VerticalAlignment="Center" />
-                            <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding CardWidthLabel}" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="#E4E4EA" />
+                            <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding CardWidthLabel}" HorizontalAlignment="Right" VerticalAlignment="Center" />
 
                             <TextBlock Grid.Row="2" Grid.Column="0" Text="Search Bar Height" Style="{StaticResource FieldLabelStyle}" />
                             <Slider Grid.Row="2" Grid.Column="1" Minimum="46" Maximum="74" Value="{Binding SearchBarHeight}" TickFrequency="2" IsSnapToTickEnabled="True" VerticalAlignment="Center" />
-                            <TextBlock Grid.Row="2" Grid.Column="2" Text="{Binding SearchBarHeightLabel}" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="#E4E4EA" />
+                            <TextBlock Grid.Row="2" Grid.Column="2" Text="{Binding SearchBarHeightLabel}" HorizontalAlignment="Right" VerticalAlignment="Center" />
 
                             <TextBlock Grid.Row="3" Grid.Column="0" Text="Card Opacity" Style="{StaticResource FieldLabelStyle}" />
                             <Slider Grid.Row="3" Grid.Column="1" Minimum="0.60" Maximum="1.00" Value="{Binding BackgroundOpacity}" TickFrequency="0.02" IsSnapToTickEnabled="True" VerticalAlignment="Center" />
-                            <TextBlock Grid.Row="3" Grid.Column="2" Text="{Binding OpacityLabel}" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="#E4E4EA" />
+                            <TextBlock Grid.Row="3" Grid.Column="2" Text="{Binding OpacityLabel}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+
+                            <TextBlock Grid.Row="4" Grid.Column="0" Text="Shadow / Glow Blur" Style="{StaticResource FieldLabelStyle}" />
+                            <Slider Grid.Row="4" Grid.Column="1" Minimum="0" Maximum="48" Value="{Binding ShadowBlur}" TickFrequency="2" IsSnapToTickEnabled="True" VerticalAlignment="Center" />
+                            <TextBlock Grid.Row="4" Grid.Column="2" Text="{Binding ShadowBlurLabel}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                         </Grid>
 
-                        <!-- Visual Effect Toggles -->
-                        <TextBlock Text="Visual Effects &amp; Behavior" Style="{StaticResource SectionTitleStyle}" />
-                        <CheckBox Content="Enable Windows 11 Acrylic Frosted Glass Blur (DWM)" IsChecked="{Binding EnableAcrylicBlur}" Style="{StaticResource DarkCheckBoxStyle}" />
-                        <CheckBox Content="Smooth slide-in &amp; fade entrance animation" IsChecked="{Binding EnableOpenAnimation}" Style="{StaticResource DarkCheckBoxStyle}" />
+                        <!-- Typography, Icons, Badges & Motion -->
+                        <TextBlock Text="Typography, Components &amp; Motion" Style="{StaticResource SectionTitleStyle}" />
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="155" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="16" />
+                                <ColumnDefinition Width="115" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="36" />
+                                <RowDefinition Height="36" />
+                                <RowDefinition Height="36" />
+                            </Grid.RowDefinitions>
+
+                            <TextBlock Grid.Row="0" Grid.Column="0" Text="Font Family" Style="{StaticResource FieldLabelStyle}" />
+                            <ComboBox Grid.Row="0" Grid.Column="1" ItemsSource="{Binding FontOptions}" SelectedItem="{Binding FontFamilyName}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Row="0" Grid.Column="3" Text="Search Icon" Style="{StaticResource FieldLabelStyle}" />
+                            <ComboBox Grid.Row="0" Grid.Column="4" ItemsSource="{Binding SearchIconOptions}" SelectedItem="{Binding SearchIconName}" VerticalAlignment="Center" />
+
+                            <TextBlock Grid.Row="1" Grid.Column="0" Text="Selection Style" Style="{StaticResource FieldLabelStyle}" />
+                            <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding SelectionStyleOptions}" SelectedItem="{Binding SelectionStyleName}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Row="1" Grid.Column="3" Text="Badge Style" Style="{StaticResource FieldLabelStyle}" />
+                            <ComboBox Grid.Row="1" Grid.Column="4" ItemsSource="{Binding BadgeStyleOptions}" SelectedItem="{Binding BadgeStyleName}" VerticalAlignment="Center" />
+
+                            <TextBlock Grid.Row="2" Grid.Column="0" Text="Open Animation" Style="{StaticResource FieldLabelStyle}" />
+                            <ComboBox Grid.Row="2" Grid.Column="1" ItemsSource="{Binding AnimationOptions}" SelectedItem="{Binding OpenAnimationName}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Row="2" Grid.Column="3" Text="Placeholder" Style="{StaticResource FieldLabelStyle}" />
+                            <TextBox Grid.Row="2" Grid.Column="4" Text="{Binding PlaceholderText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsInputBoxStyle}" Height="28" />
+                        </Grid>
+
+                        <CheckBox Content="Enable Windows 11 Acrylic Frosted Glass Blur (Unified mode)" IsChecked="{Binding EnableAcrylicBlur}" Style="{StaticResource DarkCheckBoxStyle}" />
                         <CheckBox Content="Highlight fuzzy-matched letters in results" IsChecked="{Binding HighlightMatches}" Style="{StaticResource DarkCheckBoxStyle}" />
                         <CheckBox Content="Show keyboard shortcut hints footer" IsChecked="{Binding ShowFooterHints}" Style="{StaticResource DarkCheckBoxStyle}" />
                         <CheckBox Content="Open centered on the active monitor (cursor screen)" IsChecked="{Binding OpenOnActiveMonitor}" Style="{StaticResource DarkCheckBoxStyle}" />
                     </StackPanel>
 
-                    <!-- TAB 2: GENERAL & HOTKEY -->
+                    <!-- TAB 3: GENERAL & HOTKEY -->
                     <StackPanel Visibility="{Binding IsGeneralTab, Converter={StaticResource BoolToVis}}">
                         <TextBlock Text="General &amp; Global Hotkey" FontSize="20" FontWeight="Bold" Foreground="#F4F4F6" Margin="0,0,0,4" />
-                        <TextBlock Text="Configure how WinSpotlight launches, wakes up, and which modules stay active." Foreground="#8E8E98" FontSize="12.5" Margin="0,0,0,20" />
+                        <TextBlock Text="Configure how WinSpotlight launches, wakes up, and which productivity modules stay active." Foreground="#8E8E98" FontSize="12.5" Margin="0,0,0,20" />
 
                         <TextBlock Text="Global Shortcut" Style="{StaticResource SectionTitleStyle}" />
                         <Border Background="#1B1B22" BorderBrush="#2C2C38" BorderThickness="1" CornerRadius="10" Padding="16" Margin="0,0,0,20">
@@ -384,10 +517,7 @@
                                     <CheckBox Content="Ctrl" IsChecked="{Binding ModCtrl}" Margin="0,0,16,0" Foreground="#F4F4F6" />
                                     <CheckBox Content="Shift" IsChecked="{Binding ModShift}" Margin="0,0,16,0" Foreground="#F4F4F6" />
                                     <CheckBox Content="Win" IsChecked="{Binding ModWin}" Margin="0,0,18,0" Foreground="#F4F4F6" />
-                                    <ComboBox Width="110"
-                                              ItemsSource="{Binding HotkeyKeys}"
-                                              SelectedItem="{Binding SelectedHotkeyKey}"
-                                              DisplayMemberPath="Label" />
+                                    <ComboBox Width="110" ItemsSource="{Binding HotkeyKeys}" SelectedItem="{Binding SelectedHotkeyKey}" DisplayMemberPath="Label" />
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="Active Shortcut: " Foreground="#8E8E98" VerticalAlignment="Center" />
@@ -412,18 +542,58 @@
                             <TextBlock Grid.Column="2" Text="{Binding MaxVisibleResults}" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="#E4E4EA" />
                         </Grid>
 
-                        <TextBlock Text="v2 Productivity Modules" Style="{StaticResource SectionTitleStyle}" />
+                        <TextBlock Text="Productivity Modules" Style="{StaticResource SectionTitleStyle}" />
                         <CheckBox Content="Index Microsoft Store &amp; UWP applications (shell:AppsFolder)" IsChecked="{Binding IndexUwpApps}" Style="{StaticResource DarkCheckBoxStyle}" />
                         <CheckBox Content="Enable Clipboard History (/clip — max 50 items, RAM-capped)" IsChecked="{Binding EnableClipboardHistory}" Style="{StaticResource DarkCheckBoxStyle}" />
                         <CheckBox Content="Enable Open Window Switcher (w &lt;query&gt; and global matches)" IsChecked="{Binding EnableWindowSwitcher}" Style="{StaticResource DarkCheckBoxStyle}" />
                         <CheckBox Content="Enable Live Currency Converter (100 usd to try — 6h disk cache)" IsChecked="{Binding EnableLiveCurrency}" Style="{StaticResource DarkCheckBoxStyle}" />
 
-                        <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
-                            <Button Content="Clear Clipboard History" Command="{Binding ClearClipboardCommand}" Style="{StaticResource SettingsSecondaryButtonStyle}" />
+                        <StackPanel Orientation="Horizontal" Margin="0,16,0,22">
+                            <Button Content="Clear Clipboard History" Command="{Binding ClearClipboardCommand}" Style="{StaticResource SettingsSecondaryButtonStyle}" Margin="0,0,10,0" />
+                            <Button Content="Optimize RAM Now" Command="{Binding OptimizeMemoryCommand}" Style="{StaticResource SettingsSecondaryButtonStyle}" Margin="0,0,12,0" />
+                            <TextBlock Text="{Binding MemoryUsageLabel}" Foreground="#34D399" FontSize="12" VerticalAlignment="Center" />
                         </StackPanel>
+
+                        <TextBlock Text="Uninstall" Style="{StaticResource SectionTitleStyle}" />
+                        <Border Background="#1D1518" BorderBrush="#44232E" BorderThickness="1" CornerRadius="10" Padding="16">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,14,0">
+                                    <TextBlock Text="Remove WinSpotlight completely" Foreground="#F4F4F6" FontWeight="SemiBold" FontSize="13.5" />
+                                    <TextBlock Text="Cleans startup entries, winspotlight:// protocol, Windows Apps listing, optional user themes/data, and WinSpotlight.exe."
+                                               Foreground="#A19098" FontSize="11.5" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                </StackPanel>
+                                <Button Grid.Column="1"
+                                        Content="Uninstall..."
+                                        Command="{Binding UninstallAppCommand}"
+                                        VerticalAlignment="Center"
+                                        Cursor="Hand"
+                                        Foreground="#FFFFFF"
+                                        FontWeight="SemiBold"
+                                        FontSize="12.5"
+                                        Padding="14,8"
+                                        BorderThickness="0">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="Bd" Background="#E11D48" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Bd" Property="Background" Value="#F43F5E" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+                            </Grid>
+                        </Border>
                     </StackPanel>
 
-                    <!-- TAB 3: FOLDERS & INDEXING -->
+                    <!-- TAB 4: FOLDERS & INDEXING -->
                     <StackPanel Visibility="{Binding IsFoldersTab, Converter={StaticResource BoolToVis}}">
                         <TextBlock Text="Folders &amp; Indexing" FontSize="20" FontWeight="Bold" Foreground="#F4F4F6" Margin="0,0,0,4" />
                         <TextBlock Text="Desktop, Documents, and Downloads are indexed automatically. Add extra directories below." Foreground="#8E8E98" FontSize="12.5" Margin="0,0,0,18" />
@@ -437,14 +607,8 @@
                         </Border>
 
                         <TextBlock Text="Custom Indexed Folders" Style="{StaticResource SectionTitleStyle}" />
-                        <ListBox ItemsSource="{Binding CustomFolders}"
-                                 SelectedItem="{Binding SelectedCustomFolder}"
-                                 Height="190"
-                                 Background="#18181F"
-                                 Foreground="#E4E4EA"
-                                 BorderBrush="#2C2C38"
-                                 BorderThickness="1"
-                                 Margin="0,0,0,12" />
+                        <ListBox ItemsSource="{Binding CustomFolders}" SelectedItem="{Binding SelectedCustomFolder}"
+                                 Height="190" Background="#18181F" Foreground="#E4E4EA" BorderBrush="#2C2C38" BorderThickness="1" Margin="0,0,0,12" />
 
                         <StackPanel Orientation="Horizontal">
                             <Button Content="Add Folder..." Click="AddFolderButton_Click" Style="{StaticResource SettingsPrimaryButtonStyle}" Margin="0,0,10,0" />
@@ -453,19 +617,13 @@
                         </StackPanel>
                     </StackPanel>
 
-                    <!-- TAB 4: WEB SHORTCUTS -->
+                    <!-- TAB 5: WEB SHORTCUTS -->
                     <StackPanel Visibility="{Binding IsWebTab, Converter={StaticResource BoolToVis}}">
                         <TextBlock Text="Custom Web Search Shortcuts" FontSize="20" FontWeight="Bold" Foreground="#F4F4F6" Margin="0,0,0,4" />
                         <TextBlock Text="Type '&lt;prefix&gt; &lt;query&gt;' to search any website directly. Use {query} where your search text should be inserted." Foreground="#8E8E98" FontSize="12.5" Margin="0,0,0,16" />
 
-                        <ListBox ItemsSource="{Binding WebShortcuts}"
-                                 SelectedItem="{Binding SelectedWebShortcut}"
-                                 Height="210"
-                                 Background="#18181F"
-                                 Foreground="#E4E4EA"
-                                 BorderBrush="#2C2C38"
-                                 BorderThickness="1"
-                                 Margin="0,0,0,14">
+                        <ListBox ItemsSource="{Binding WebShortcuts}" SelectedItem="{Binding SelectedWebShortcut}"
+                                 Height="210" Background="#18181F" Foreground="#E4E4EA" BorderBrush="#2C2C38" BorderThickness="1" Margin="0,0,0,14">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
                                     <Grid Margin="4,4">
@@ -493,13 +651,10 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <TextBox Grid.Column="0" Text="{Binding NewPrefix, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsInputBoxStyle}" ToolTip="Prefix (e.g. so)" Margin="0,0,8,0" />
-                            <TextBox Grid.Column="1" Text="{Binding NewSiteName, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsInputBoxStyle}" ToolTip="Site Name (e.g. StackOverflow)" Margin="0,0,8,0" />
+                            <TextBox Grid.Column="1" Text="{Binding NewSiteName, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsInputBoxStyle}" ToolTip="Site Name" Margin="0,0,8,0" />
                             <TextBox Grid.Column="2" Text="{Binding NewUrlTemplate, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SettingsInputBoxStyle}" ToolTip="https://stackoverflow.com/search?q={query}" Margin="0,0,8,0" />
                             <Button Grid.Column="3" Content="Add" Command="{Binding AddWebShortcutCommand}" Style="{StaticResource SettingsPrimaryButtonStyle}" />
                         </Grid>
-
-                        <TextBlock Text="Fields: Prefix (e.g. so)  |  Name (e.g. StackOverflow)  |  URL Template (e.g. https://stackoverflow.com/search?q={query})"
-                                   Foreground="#6E6E7C" FontSize="11.5" Margin="0,0,0,14" />
 
                         <StackPanel Orientation="Horizontal">
                             <Button Content="Remove Selected" Command="{Binding RemoveWebShortcutCommand}" Style="{StaticResource SettingsSecondaryButtonStyle}" Margin="0,0,10,0" />
@@ -511,11 +666,7 @@
         </Grid>
 
         <!-- Bottom Action Bar -->
-        <Border Grid.Row="1"
-                Background="#101014"
-                BorderBrush="#25252E"
-                BorderThickness="0,1,0,0"
-                Padding="18,12">
+        <Border Grid.Row="1" Background="#101014" BorderBrush="#25252E" BorderThickness="0,1,0,0" Padding="18,12">
             <Grid>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
                     <Button Content="Reset Defaults" Command="{Binding ResetDefaultsCommand}" Style="{StaticResource SettingsSecondaryButtonStyle}" Margin="0,0,14,0" />

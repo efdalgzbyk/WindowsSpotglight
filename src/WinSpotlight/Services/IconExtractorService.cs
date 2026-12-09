@@ -18,7 +18,7 @@ public sealed class IconExtractorService
 {
     // 48x48 BGRA is ~9 KB per icon — crisp at 150% DPI while keeping RAM usage tiny
     private const int DesiredIconSize = 48;
-    private const int MaxCachedIcons = 250;
+    private const int MaxCachedIcons = 180;
 
     private readonly object _lock = new();
     private readonly Dictionary<string, LinkedListNode<CacheEntry>> _map = new(StringComparer.OrdinalIgnoreCase);
@@ -98,6 +98,23 @@ public sealed class IconExtractorService
         {
             _map.Clear();
             _lru.Clear();
+        }
+    }
+
+    /// <summary>
+    /// Evicts least-recently-used icons down to maxEntries during idle memory trimming.
+    /// </summary>
+    public void TrimTo(int maxEntries)
+    {
+        int cap = Math.Max(0, maxEntries);
+        lock (_lock)
+        {
+            while (_map.Count > cap && _lru.Last is not null)
+            {
+                LinkedListNode<CacheEntry> oldest = _lru.Last;
+                _lru.RemoveLast();
+                _map.Remove(oldest.Value.Key);
+            }
         }
     }
 

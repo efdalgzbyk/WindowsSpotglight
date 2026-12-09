@@ -233,9 +233,9 @@ public sealed class FileIndexerService : IDisposable
         }
 
         string dirName = Path.GetDirectoryName(fullPath) ?? string.Empty;
-        string extension = isDirectory ? string.Empty : Path.GetExtension(fullPath);
+        ulong mask = FuzzyMatcher.ComputeCharMask(name.AsSpan());
 
-        _files[fullPath] = new IndexedFile(fullPath, name, dirName, extension, isDirectory);
+        _files[fullPath] = new IndexedFile(fullPath, name, dirName, isDirectory, mask);
         return true;
     }
 

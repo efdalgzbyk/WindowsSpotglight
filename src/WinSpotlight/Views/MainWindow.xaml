@@ -22,288 +22,448 @@
 
     <Grid x:Name="RootContainer"
           Margin="{Binding OuterShadowMargin}"
-          RenderTransformOrigin="0.5,0">
+          RenderTransformOrigin="0.5,0.2">
         <Grid.RenderTransform>
-            <TranslateTransform x:Name="EntranceTranslate" Y="0" />
+            <TransformGroup>
+                <ScaleTransform x:Name="EntranceScale" ScaleX="1" ScaleY="1" />
+                <TranslateTransform x:Name="EntranceTranslate" Y="0" />
+            </TransformGroup>
         </Grid.RenderTransform>
 
+        <!-- Unified Outer Card (becomes transparent pass-through in Detached layout) -->
         <Border x:Name="MainCardBorder"
                 Width="{Binding CardWidth}"
-                Background="{DynamicResource CardBackgroundBrush}"
-                BorderBrush="{DynamicResource CardBorderBrush}"
-                BorderThickness="1"
-                CornerRadius="{Binding CardCornerRadius}"
                 SnapsToDevicePixels="True">
             <Border.Style>
                 <Style TargetType="Border">
-                    <Setter Property="Effect">
-                        <Setter.Value>
-                            <DropShadowEffect Color="#000000"
-                                              BlurRadius="32"
-                                              ShadowDepth="10"
-                                              Direction="270"
-                                              Opacity="0.60" />
-                        </Setter.Value>
-                    </Setter>
+                    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+                    <Setter Property="BorderThickness" Value="{Binding CardBorderThickness}" />
+                    <Setter Property="CornerRadius" Value="{Binding CardCornerRadius}" />
+                    <Setter Property="Effect" Value="{Binding CardShadowEffect}" />
                     <Style.Triggers>
-                        <DataTrigger Binding="{Binding EnableAcrylicBlur}" Value="True">
+                        <DataTrigger Binding="{Binding IsDetachedLayout}" Value="True">
+                            <Setter Property="Background" Value="Transparent" />
+                            <Setter Property="BorderBrush" Value="Transparent" />
+                            <Setter Property="BorderThickness" Value="0" />
                             <Setter Property="Effect" Value="{x:Null}" />
                         </DataTrigger>
                     </Style.Triggers>
                 </Style>
             </Border.Style>
 
-            <StackPanel Orientation="Vertical">
-                <!-- Customizable Search Input Bar -->
-                <Grid Height="{Binding SearchBarHeight}" Margin="18,0,16,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
+            <Grid>
+                <!-- Unified Mode Layer 0: Clipped Background Image (0 layout height inflation) -->
+                <Border IsHitTestVisible="False"
+                        CornerRadius="{Binding InnerCardCornerRadius}"
+                        ClipToBounds="True"
+                        Effect="{Binding BackgroundImageBlurEffect}"
+                        Visibility="{Binding ShowUnifiedImageLayer, Converter={StaticResource BoolToVis}}">
+                    <Border.Background>
+                        <ImageBrush ImageSource="{Binding ActiveBackgroundImage}"
+                                    Stretch="{Binding BackgroundImageStretch}"
+                                    Opacity="{Binding BackgroundImageOpacity}" />
+                    </Border.Background>
+                </Border>
 
-                    <!-- Magnifying Glass Icon -->
-                    <Viewbox Grid.Column="0"
-                             Width="20"
-                             Height="20"
-                             Margin="0,0,14,0"
-                             VerticalAlignment="Center">
-                        <Path Data="M15.5,14 H14.71 L14.43,13.73 A6.471,6.471 0 0,0 16,9.5 A6.5,6.5 0 1,0 9.5,16 A6.471,6.471 0 0,0 13.73,14.43 L14,14.71 V15.5 L19,20.49 L20.49,19 L15.5,14 Z M9.5,14 A4.5,4.5 0 1,1 14,9.5 A4.494,4.494 0 0,1 9.5,14 Z"
-                              Fill="{DynamicResource SecondaryTextBrush}"
-                              Stretch="Uniform" />
-                    </Viewbox>
+                <!-- Unified Mode Layer 1: Readability Scrim -->
+                <Border IsHitTestVisible="False"
+                        CornerRadius="{Binding InnerCardCornerRadius}"
+                        Background="{DynamicResource ImageScrimBrush}"
+                        Visibility="{Binding ShowUnifiedImageLayer, Converter={StaticResource BoolToVis}}" />
 
-                    <!-- Search Box + Placeholder -->
-                    <Grid Grid.Column="1" VerticalAlignment="Center">
-                        <TextBlock Text="Search apps, files, math, >cmd, w windows, or /commands..."
-                                   FontFamily="Segoe UI Variable Text, Segoe UI"
-                                   FontSize="18.5"
-                                   Foreground="{DynamicResource MutedTextBrush}"
-                                   VerticalAlignment="Center"
-                                   TextTrimming="CharacterEllipsis"
-                                   IsHitTestVisible="False"
-                                   Visibility="{Binding SearchQuery, Converter={StaticResource EmptyToVis}}" />
+                <!-- Layer 2: Foreground Content (Search Card + Optional Results Card) -->
+                <StackPanel Orientation="Vertical">
 
-                        <TextBox x:Name="SearchTextBox"
-                                 Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
-                                 FontFamily="Segoe UI Variable Text, Segoe UI"
-                                 FontSize="18.5"
-                                 FontWeight="Normal"
-                                 Foreground="{DynamicResource PrimaryTextBrush}"
-                                 CaretBrush="{DynamicResource AccentBrush}"
-                                 SelectionBrush="{DynamicResource AccentBrush}"
-                                 SelectionOpacity="0.40"
-                                 Background="Transparent"
-                                 BorderThickness="0"
-                                 VerticalContentAlignment="Center"
-                                 Padding="0"
-                                 MaxLines="1"
-                                 AcceptsReturn="False"
-                                 AcceptsTab="False" />
-                    </Grid>
+                    <!-- SEARCH BAR CARD (transparent in Unified, floating card in Detached) -->
+                    <Border SnapsToDevicePixels="True">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Background" Value="Transparent" />
+                                <Setter Property="BorderBrush" Value="Transparent" />
+                                <Setter Property="BorderThickness" Value="0" />
+                                <Setter Property="CornerRadius" Value="{Binding CardCornerRadius}" />
+                                <Setter Property="Effect" Value="{x:Null}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsDetachedLayout}" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+                                        <Setter Property="BorderThickness" Value="{Binding CardBorderThickness}" />
+                                        <Setter Property="Effect" Value="{Binding CardShadowEffect}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
 
-                    <!-- Right Slot: Clear Button (when typing) or Hotkey Hint (when idle) -->
-                    <Grid Grid.Column="2" Margin="10,0,0,0" VerticalAlignment="Center">
-                        <Button Style="{StaticResource ClearButtonStyle}"
-                                Command="{Binding ClearQueryCommand}"
-                                ToolTip="Clear search"
-                                Visibility="{Binding SearchQuery, Converter={StaticResource NonEmptyToVis}}"
-                                Click="ClearButton_Click">
-                            <Path Data="M18,6 L6,18 M6,6 L18,18"
-                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                  StrokeThickness="2"
-                                  StrokeStartLineCap="Round"
-                                  StrokeEndLineCap="Round"
-                                  Width="10"
-                                  Height="10"
-                                  Stretch="Uniform" />
-                        </Button>
+                        <Grid>
+                            <!-- Detached Search Bar Background Image + Scrim -->
+                            <Border IsHitTestVisible="False"
+                                    CornerRadius="{Binding InnerCardCornerRadius}"
+                                    ClipToBounds="True"
+                                    Effect="{Binding BackgroundImageBlurEffect}"
+                                    Visibility="{Binding ShowDetachedImageLayer, Converter={StaticResource BoolToVis}}">
+                                <Border.Background>
+                                    <ImageBrush ImageSource="{Binding ActiveBackgroundImage}"
+                                                Stretch="{Binding BackgroundImageStretch}"
+                                                Opacity="{Binding BackgroundImageOpacity}" />
+                                </Border.Background>
+                            </Border>
+                            <Border IsHitTestVisible="False"
+                                    CornerRadius="{Binding InnerCardCornerRadius}"
+                                    Background="{DynamicResource ImageScrimBrush}"
+                                    Visibility="{Binding ShowDetachedImageLayer, Converter={StaticResource BoolToVis}}" />
 
-                        <Border Style="{StaticResource KeycapBorderStyle}"
-                                Padding="7,3"
-                                Visibility="{Binding SearchQuery, Converter={StaticResource EmptyToVis}}">
-                            <TextBlock Text="{Binding HotkeyDisplay}"
-                                       Style="{StaticResource KeycapTextStyle}"
-                                       FontSize="11" />
-                        </Border>
-                    </Grid>
-                </Grid>
+                            <!-- Search Bar Controls -->
+                            <Grid Height="{Binding SearchBarHeight}" Margin="18,0,16,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
 
-                <!-- Dynamic Results Drawer -->
-                <StackPanel Orientation="Vertical"
-                            Visibility="{Binding HasResults, Converter={StaticResource BoolToVis}}">
-                    <Border Height="1" Background="{DynamicResource DividerBrush}" />
+                                <!-- Configurable Vector Search Icon -->
+                                <Viewbox Grid.Column="0"
+                                         Width="20"
+                                         Height="20"
+                                         Margin="0,0,14,0"
+                                         VerticalAlignment="Center"
+                                         Visibility="{Binding HasSearchIcon, Converter={StaticResource BoolToVis}}">
+                                    <Path Data="{Binding SearchIconPathData}"
+                                          Fill="{DynamicResource AccentBrush}"
+                                          Stretch="Uniform" />
+                                </Viewbox>
 
-                    <ListBox x:Name="ResultsListBox"
-                             ItemsSource="{Binding Results}"
-                             SelectedIndex="{Binding SelectedIndex, Mode=TwoWay}"
-                             ItemContainerStyle="{StaticResource ResultListBoxItemStyle}"
-                             Background="Transparent"
-                             BorderThickness="0"
-                             Padding="0,6"
-                             MaxHeight="{Binding MaxResultsHeight}"
-                             Focusable="False"
-                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                             ScrollViewer.VerticalScrollBarVisibility="Auto"
-                             ScrollViewer.CanContentScroll="False"
-                             PreviewMouseLeftButtonUp="ResultsListBox_PreviewMouseLeftButtonUp"
-                             MouseDoubleClick="ResultsListBox_MouseDoubleClick">
-                        <ListBox.ItemTemplate>
-                            <DataTemplate DataType="{x:Type models:SearchResultItem}">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="40" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
+                                <!-- Search Box + Custom Placeholder -->
+                                <Grid Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding SearchPlaceholder}"
+                                               FontFamily="{Binding ThemeFontFamily}"
+                                               FontSize="{Binding SearchFontSize}"
+                                               Foreground="{DynamicResource MutedTextBrush}"
+                                               VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis"
+                                               IsHitTestVisible="False"
+                                               Visibility="{Binding SearchQuery, Converter={StaticResource EmptyToVis}}" />
 
-                                    <!-- Native Extracted Icon or Styled Vector Glyph -->
-                                    <Grid Grid.Column="0"
-                                          Width="34"
-                                          Height="34"
-                                          HorizontalAlignment="Left"
-                                          VerticalAlignment="Center">
-                                        <Image Source="{Binding Icon}"
-                                               Width="32"
-                                               Height="32"
-                                               RenderOptions.BitmapScalingMode="HighQuality"
-                                               Stretch="Uniform"
-                                               Visibility="{Binding HasImageIcon, Converter={StaticResource BoolToVis}}" />
+                                    <TextBox x:Name="SearchTextBox"
+                                             Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                                             FontFamily="{Binding ThemeFontFamily}"
+                                             FontSize="{Binding SearchFontSize}"
+                                             FontWeight="Normal"
+                                             Foreground="{DynamicResource PrimaryTextBrush}"
+                                             CaretBrush="{DynamicResource AccentBrush}"
+                                             SelectionBrush="{DynamicResource AccentBrush}"
+                                             SelectionOpacity="0.40"
+                                             Background="Transparent"
+                                             BorderThickness="0"
+                                             VerticalContentAlignment="Center"
+                                             Padding="0"
+                                             MaxLines="1"
+                                             AcceptsReturn="False"
+                                             AcceptsTab="False" />
+                                </Grid>
 
-                                        <Border Width="34"
-                                                Height="34"
-                                                CornerRadius="8"
-                                                Background="{Binding Category, Converter={StaticResource CategoryToBadgeBg}}"
-                                                Visibility="{Binding HasImageIcon, Converter={StaticResource InverseBoolToVis}}">
-                                            <Viewbox Width="18" Height="18" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                                <Path Data="{Binding GlyphPathData}"
-                                                      Fill="{Binding Category, Converter={StaticResource CategoryToBadgeFg}}"
-                                                      Stretch="Uniform" />
-                                            </Viewbox>
-                                        </Border>
-                                    </Grid>
+                                <!-- Clear Button or Active Hotkey Badge -->
+                                <Grid Grid.Column="2" Margin="10,0,0,0" VerticalAlignment="Center">
+                                    <Button Style="{StaticResource ClearButtonStyle}"
+                                            Command="{Binding ClearQueryCommand}"
+                                            ToolTip="Clear search"
+                                            Visibility="{Binding SearchQuery, Converter={StaticResource NonEmptyToVis}}"
+                                            Click="ClearButton_Click">
+                                        <Path Data="M18,6 L6,18 M6,6 L18,18"
+                                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                              StrokeThickness="2"
+                                              StrokeStartLineCap="Round"
+                                              StrokeEndLineCap="Round"
+                                              Width="10"
+                                              Height="10"
+                                              Stretch="Uniform" />
+                                    </Button>
 
-                                    <!-- Title (with Fuzzy Match Highlighting) & Subtitle -->
-                                    <StackPanel Grid.Column="1"
-                                                Margin="10,0,12,0"
-                                                VerticalAlignment="Center">
-                                        <TextBlock FontFamily="Segoe UI Variable Text, Segoe UI"
-                                                   FontSize="14"
-                                                   FontWeight="SemiBold"
-                                                   Foreground="{DynamicResource PrimaryTextBrush}"
-                                                   TextTrimming="CharacterEllipsis"
-                                                   helpers:HighlightTextBehavior.Text="{Binding Title}"
-                                                   helpers:HighlightTextBehavior.MatchedIndices="{Binding MatchIndices}"
-                                                   helpers:HighlightTextBehavior.IsHighlightEnabled="{Binding DataContext.HighlightMatches, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                   helpers:HighlightTextBehavior.HighlightBrush="{DynamicResource AccentBrush}" />
-                                        <TextBlock Text="{Binding DisplaySubtitle}"
-                                                   FontFamily="Segoe UI Variable Text, Segoe UI"
-                                                   FontSize="11.5"
-                                                   Foreground="{Binding IsArmedForConfirmation, Converter={StaticResource ArmedToSubtitleBrush}}"
-                                                   Margin="0,1.5,0,0"
-                                                   TextTrimming="CharacterEllipsis" />
-                                    </StackPanel>
-
-                                    <!-- Category Pill Badge -->
-                                    <Border Grid.Column="2"
-                                            Background="{Binding Category, Converter={StaticResource CategoryToBadgeBg}}"
-                                            CornerRadius="6"
-                                            Padding="8,3"
-                                            VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding CategoryLabel}"
-                                                   FontFamily="Segoe UI Variable Text, Segoe UI"
-                                                   FontSize="11"
-                                                   FontWeight="SemiBold"
-                                                   Foreground="{Binding Category, Converter={StaticResource CategoryToBadgeFg}}" />
+                                    <Border Style="{StaticResource KeycapBorderStyle}"
+                                            Padding="7,3"
+                                            Visibility="{Binding SearchQuery, Converter={StaticResource EmptyToVis}}">
+                                        <TextBlock Text="{Binding HotkeyDisplay}"
+                                                   Style="{StaticResource KeycapTextStyle}"
+                                                   FontSize="11" />
                                     </Border>
                                 </Grid>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
+                            </Grid>
+                        </Grid>
+                    </Border>
 
-                    <!-- Contextual Keyboard Hints Footer -->
-                    <Border Background="{DynamicResource CardFooterBrush}"
-                            BorderBrush="{DynamicResource DividerBrush}"
-                            BorderThickness="0,1,0,0"
-                            CornerRadius="{Binding FooterCornerRadius}"
-                            Padding="16,7"
-                            Visibility="{Binding ShowFooterHints, Converter={StaticResource BoolToVis}}">
+                    <!-- RESULTS CARD / DRAWER -->
+                    <Border Margin="{Binding DetachedGapMargin}"
+                            Visibility="{Binding HasResults, Converter={StaticResource BoolToVis}}"
+                            SnapsToDevicePixels="True">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Background" Value="Transparent" />
+                                <Setter Property="BorderBrush" Value="Transparent" />
+                                <Setter Property="BorderThickness" Value="0" />
+                                <Setter Property="CornerRadius" Value="{Binding ResultsCornerRadius}" />
+                                <Setter Property="Effect" Value="{x:Null}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsDetachedLayout}" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+                                        <Setter Property="BorderThickness" Value="{Binding CardBorderThickness}" />
+                                        <Setter Property="Effect" Value="{Binding CardShadowEffect}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+
                         <Grid>
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                <Border Style="{StaticResource KeycapBorderStyle}">
-                                    <TextBlock Text="↑↓" Style="{StaticResource KeycapTextStyle}" />
+                            <!-- Detached Results Card Background Image + Scrim -->
+                            <Border IsHitTestVisible="False"
+                                    CornerRadius="{Binding InnerResultsCornerRadius}"
+                                    ClipToBounds="True"
+                                    Effect="{Binding BackgroundImageBlurEffect}"
+                                    Visibility="{Binding ShowDetachedImageLayer, Converter={StaticResource BoolToVis}}">
+                                <Border.Background>
+                                    <ImageBrush ImageSource="{Binding ActiveBackgroundImage}"
+                                                Stretch="{Binding BackgroundImageStretch}"
+                                                Opacity="{Binding BackgroundImageOpacity}" />
+                                </Border.Background>
+                            </Border>
+                            <Border IsHitTestVisible="False"
+                                    CornerRadius="{Binding InnerResultsCornerRadius}"
+                                    Background="{DynamicResource ImageScrimBrush}"
+                                    Visibility="{Binding ShowDetachedImageLayer, Converter={StaticResource BoolToVis}}" />
+
+                            <StackPanel Orientation="Vertical">
+                                <!-- Hairline Separator (Unified mode only) -->
+                                <Border Height="1"
+                                        Background="{DynamicResource DividerBrush}"
+                                        Visibility="{Binding IsUnifiedLayout, Converter={StaticResource BoolToVis}}" />
+
+                                <ListBox x:Name="ResultsListBox"
+                                         ItemsSource="{Binding Results}"
+                                         SelectedIndex="{Binding SelectedIndex, Mode=TwoWay}"
+                                         ItemContainerStyle="{StaticResource ResultListBoxItemStyle}"
+                                         Background="Transparent"
+                                         BorderThickness="0"
+                                         Padding="0,6"
+                                         MaxHeight="{Binding MaxResultsHeight}"
+                                         Focusable="False"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                         ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                         ScrollViewer.CanContentScroll="False"
+                                         PreviewMouseLeftButtonUp="ResultsListBox_PreviewMouseLeftButtonUp"
+                                         MouseDoubleClick="ResultsListBox_MouseDoubleClick">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type models:SearchResultItem}">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="40" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+
+                                                <!-- Icon Slot -->
+                                                <Grid Grid.Column="0"
+                                                      Width="34"
+                                                      Height="34"
+                                                      HorizontalAlignment="Left"
+                                                      VerticalAlignment="Center">
+                                                    <Image Source="{Binding Icon}"
+                                                           Width="32"
+                                                           Height="32"
+                                                           RenderOptions.BitmapScalingMode="HighQuality"
+                                                           Stretch="Uniform"
+                                                           Visibility="{Binding HasImageIcon, Converter={StaticResource BoolToVis}}" />
+
+                                                    <Border Width="34"
+                                                            Height="34"
+                                                            CornerRadius="8"
+                                                            Background="{Binding Category, Converter={StaticResource CategoryToBadgeBg}}"
+                                                            Visibility="{Binding HasImageIcon, Converter={StaticResource InverseBoolToVis}}">
+                                                        <Viewbox Width="18" Height="18" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                            <Path Data="{Binding GlyphPathData}"
+                                                                  Fill="{Binding Category, Converter={StaticResource CategoryToBadgeFg}}"
+                                                                  Stretch="Uniform" />
+                                                        </Viewbox>
+                                                    </Border>
+                                                </Grid>
+
+                                                <!-- Title (Highlighted) & Subtitle -->
+                                                <StackPanel Grid.Column="1"
+                                                            Margin="10,0,12,0"
+                                                            VerticalAlignment="Center">
+                                                    <TextBlock FontFamily="{Binding DataContext.ThemeFontFamily, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                                               FontSize="{Binding DataContext.TitleFontSize, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource PrimaryTextBrush}"
+                                                               TextTrimming="CharacterEllipsis"
+                                                               helpers:HighlightTextBehavior.Text="{Binding Title}"
+                                                               helpers:HighlightTextBehavior.MatchedIndices="{Binding MatchIndices}"
+                                                               helpers:HighlightTextBehavior.IsHighlightEnabled="{Binding DataContext.HighlightMatches, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                                               helpers:HighlightTextBehavior.HighlightBrush="{DynamicResource AccentBrush}" />
+                                                    <TextBlock Text="{Binding DisplaySubtitle}"
+                                                               FontFamily="{Binding DataContext.ThemeFontFamily, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                                               FontSize="{Binding DataContext.SubtitleFontSize, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                                               Foreground="{Binding IsArmedForConfirmation, Converter={StaticResource ArmedToSubtitleBrush}}"
+                                                               Margin="0,1.5,0,0"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+
+                                                <!-- Configurable Category Badge (pill / outline / dot / hidden) -->
+                                                <Grid Grid.Column="2" VerticalAlignment="Center">
+                                                    <!-- Pill Badge -->
+                                                    <Border Background="{Binding Category, Converter={StaticResource CategoryToBadgeBg}}"
+                                                            CornerRadius="6"
+                                                            Padding="8,3"
+                                                            VerticalAlignment="Center">
+                                                        <Border.Style>
+                                                            <Style TargetType="Border">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding DataContext.BadgeStyle, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="pill">
+                                                                        <Setter Property="Visibility" Value="Visible" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Border.Style>
+                                                        <TextBlock Text="{Binding CategoryLabel}"
+                                                                   FontFamily="{Binding DataContext.ThemeFontFamily, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                                                   FontSize="11"
+                                                                   FontWeight="SemiBold"
+                                                                   Foreground="{Binding Category, Converter={StaticResource CategoryToBadgeFg}}" />
+                                                    </Border>
+
+                                                    <!-- Outline Badge -->
+                                                    <Border Background="Transparent"
+                                                            BorderBrush="{Binding Category, Converter={StaticResource CategoryToBadgeFg}}"
+                                                            BorderThickness="1"
+                                                            CornerRadius="6"
+                                                            Padding="8,2.5"
+                                                            VerticalAlignment="Center">
+                                                        <Border.Style>
+                                                            <Style TargetType="Border">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding DataContext.BadgeStyle, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="outline">
+                                                                        <Setter Property="Visibility" Value="Visible" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Border.Style>
+                                                        <TextBlock Text="{Binding CategoryLabel}"
+                                                                   FontFamily="{Binding DataContext.ThemeFontFamily, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                                                   FontSize="11"
+                                                                   FontWeight="SemiBold"
+                                                                   Foreground="{Binding Category, Converter={StaticResource CategoryToBadgeFg}}" />
+                                                    </Border>
+
+                                                    <!-- Dot Badge -->
+                                                    <Ellipse Width="9"
+                                                             Height="9"
+                                                             Margin="6,0,4,0"
+                                                             Fill="{Binding Category, Converter={StaticResource CategoryToBadgeFg}}"
+                                                             ToolTip="{Binding CategoryLabel}">
+                                                        <Ellipse.Style>
+                                                            <Style TargetType="Ellipse">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding DataContext.BadgeStyle, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="dot">
+                                                                        <Setter Property="Visibility" Value="Visible" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Ellipse.Style>
+                                                    </Ellipse>
+                                                </Grid>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+
+                                <!-- Contextual Keyboard Hints Footer -->
+                                <Border Background="{DynamicResource CardFooterBrush}"
+                                        BorderBrush="{DynamicResource DividerBrush}"
+                                        BorderThickness="0,1,0,0"
+                                        CornerRadius="{Binding FooterCornerRadius}"
+                                        Padding="16,7"
+                                        Visibility="{Binding ShowFooterHints, Converter={StaticResource BoolToVis}}">
+                                    <Grid>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                            <Border Style="{StaticResource KeycapBorderStyle}">
+                                                <TextBlock Text="↑↓" Style="{StaticResource KeycapTextStyle}" />
+                                            </Border>
+                                            <TextBlock Text="Navigate"
+                                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                                       FontSize="11"
+                                                       VerticalAlignment="Center"
+                                                       Margin="5,0,12,0" />
+
+                                            <Border Style="{StaticResource KeycapBorderStyle}">
+                                                <TextBlock Text="↵" Style="{StaticResource KeycapTextStyle}" />
+                                            </Border>
+                                            <TextBlock Text="{Binding PrimaryActionLabel}"
+                                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                                       FontSize="11"
+                                                       VerticalAlignment="Center"
+                                                       Margin="5,0,12,0" />
+
+                                            <StackPanel Orientation="Horizontal"
+                                                        Visibility="{Binding CanRevealSelected, Converter={StaticResource BoolToVis}}">
+                                                <Border Style="{StaticResource KeycapBorderStyle}">
+                                                    <TextBlock Text="Ctrl+↵" Style="{StaticResource KeycapTextStyle}" />
+                                                </Border>
+                                                <TextBlock Text="Reveal"
+                                                           Foreground="{DynamicResource SecondaryTextBrush}"
+                                                           FontSize="11"
+                                                           VerticalAlignment="Center"
+                                                           Margin="5,0,12,0" />
+                                            </StackPanel>
+
+                                            <StackPanel Orientation="Horizontal"
+                                                        Visibility="{Binding CanRunAsAdminSelected, Converter={StaticResource BoolToVis}}">
+                                                <Border Style="{StaticResource KeycapBorderStyle}">
+                                                    <TextBlock Text="Ctrl+⇧+↵" Style="{StaticResource KeycapTextStyle}" />
+                                                </Border>
+                                                <TextBlock Text="Admin"
+                                                           Foreground="{DynamicResource SecondaryTextBrush}"
+                                                           FontSize="11"
+                                                           VerticalAlignment="Center"
+                                                           Margin="5,0,12,0" />
+                                            </StackPanel>
+
+                                            <Border Style="{StaticResource KeycapBorderStyle}">
+                                                <TextBlock Text="Ctrl+C" Style="{StaticResource KeycapTextStyle}" />
+                                            </Border>
+                                            <TextBlock Text="Copy"
+                                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                                       FontSize="11"
+                                                       VerticalAlignment="Center"
+                                                       Margin="5,0,0,0" />
+                                        </StackPanel>
+
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding TransientStatus}"
+                                                       Foreground="{DynamicResource AccentBrush}"
+                                                       FontSize="11"
+                                                       FontWeight="SemiBold"
+                                                       VerticalAlignment="Center"
+                                                       Margin="0,0,12,0"
+                                                       Visibility="{Binding HasTransientStatus, Converter={StaticResource BoolToVis}}" />
+
+                                            <Border Style="{StaticResource KeycapBorderStyle}">
+                                                <TextBlock Text="Esc" Style="{StaticResource KeycapTextStyle}" />
+                                            </Border>
+                                            <TextBlock Text="Close"
+                                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                                       FontSize="11"
+                                                       VerticalAlignment="Center"
+                                                       Margin="5,0,0,0" />
+                                        </StackPanel>
+                                    </Grid>
                                 </Border>
-                                <TextBlock Text="Navigate"
-                                           Foreground="{DynamicResource SecondaryTextBrush}"
-                                           FontSize="11"
-                                           VerticalAlignment="Center"
-                                           Margin="5,0,12,0" />
-
-                                <Border Style="{StaticResource KeycapBorderStyle}">
-                                    <TextBlock Text="↵" Style="{StaticResource KeycapTextStyle}" />
-                                </Border>
-                                <TextBlock Text="{Binding PrimaryActionLabel}"
-                                           Foreground="{DynamicResource SecondaryTextBrush}"
-                                           FontSize="11"
-                                           VerticalAlignment="Center"
-                                           Margin="5,0,12,0" />
-
-                                <StackPanel Orientation="Horizontal"
-                                            Visibility="{Binding CanRevealSelected, Converter={StaticResource BoolToVis}}">
-                                    <Border Style="{StaticResource KeycapBorderStyle}">
-                                        <TextBlock Text="Ctrl+↵" Style="{StaticResource KeycapTextStyle}" />
-                                    </Border>
-                                    <TextBlock Text="Reveal"
-                                               Foreground="{DynamicResource SecondaryTextBrush}"
-                                               FontSize="11"
-                                               VerticalAlignment="Center"
-                                               Margin="5,0,12,0" />
-                                </StackPanel>
-
-                                <StackPanel Orientation="Horizontal"
-                                            Visibility="{Binding CanRunAsAdminSelected, Converter={StaticResource BoolToVis}}">
-                                    <Border Style="{StaticResource KeycapBorderStyle}">
-                                        <TextBlock Text="Ctrl+⇧+↵" Style="{StaticResource KeycapTextStyle}" />
-                                    </Border>
-                                    <TextBlock Text="Admin"
-                                               Foreground="{DynamicResource SecondaryTextBrush}"
-                                               FontSize="11"
-                                               VerticalAlignment="Center"
-                                               Margin="5,0,12,0" />
-                                </StackPanel>
-
-                                <Border Style="{StaticResource KeycapBorderStyle}">
-                                    <TextBlock Text="Ctrl+C" Style="{StaticResource KeycapTextStyle}" />
-                                </Border>
-                                <TextBlock Text="Copy"
-                                           Foreground="{DynamicResource SecondaryTextBrush}"
-                                           FontSize="11"
-                                           VerticalAlignment="Center"
-                                           Margin="5,0,0,0" />
-                            </StackPanel>
-
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding TransientStatus}"
-                                           Foreground="{DynamicResource AccentBrush}"
-                                           FontSize="11"
-                                           FontWeight="SemiBold"
-                                           VerticalAlignment="Center"
-                                           Margin="0,0,12,0"
-                                           Visibility="{Binding HasTransientStatus, Converter={StaticResource BoolToVis}}" />
-
-                                <Border Style="{StaticResource KeycapBorderStyle}">
-                                    <TextBlock Text="Esc" Style="{StaticResource KeycapTextStyle}" />
-                                </Border>
-                                <TextBlock Text="Close"
-                                           Foreground="{DynamicResource SecondaryTextBrush}"
-                                           FontSize="11"
-                                           VerticalAlignment="Center"
-                                           Margin="5,0,0,0" />
                             </StackPanel>
                         </Grid>
                     </Border>
                 </StackPanel>
-            </StackPanel>
+            </Grid>
         </Border>
     </Grid>
 </Window>

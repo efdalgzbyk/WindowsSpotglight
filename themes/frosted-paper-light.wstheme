@@ -1,0 +1,68 @@
+﻿{
+  "schemaVersion": 1,
+  "id": "frosted-paper-light",
+  "name": "Frosted Paper Light",
+  "author": "WinSpotlight",
+  "category": "light",
+  "layout": {
+    "mode": "unified",
+    "width": 648,
+    "searchBarHeight": 60,
+    "cornerRadius": 16,
+    "resultsCornerRadius": 16,
+    "detachedGap": 10,
+    "borderThickness": 1,
+    "itemHeight": 54
+  },
+  "surface": {
+    "backgroundStart": "#FFFFFF",
+    "backgroundEnd": "#F8FAFC",
+    "backgroundAngle": 90,
+    "opacity": 0.96,
+    "backgroundImage": "",
+    "backgroundImageOpacity": 1,
+    "backgroundImageOverlayColor": "#0D0E14",
+    "backgroundImageOverlayOpacity": 0.54,
+    "backgroundImageStretch": "uniformToFill",
+    "backgroundImageBlur": 0,
+    "borderStart": "#CBD5E1",
+    "borderEnd": "#CBD5E1",
+    "borderAngle": 0,
+    "dividerColor": "#E2E8F0",
+    "footerBackground": "#F1F5F9",
+    "enableAcrylicBlur": false,
+    "shadowColor": "#1E293B",
+    "shadowBlur": 26,
+    "shadowOpacity": 0.25
+  },
+  "colors": {
+    "primaryText": "#0F172A",
+    "secondaryText": "#64748B",
+    "mutedText": "#94A3B8",
+    "accent": "#2563EB",
+    "itemHover": "#F1F5F9",
+    "itemSelected": "#EFF6FF",
+    "itemSelectedBorder": "#BFDBFE",
+    "keycapBackground": "#E2E8F0",
+    "keycapBorder": "#CBD5E1",
+    "keycapText": "#475569"
+  },
+  "typography": {
+    "fontFamily": "Segoe UI Variable Text",
+    "searchFontSize": 18.5,
+    "titleFontSize": 14,
+    "subtitleFontSize": 11.5,
+    "placeholder": "Search apps, files, math, \u003Ecmd, w windows, or /commands..."
+  },
+  "components": {
+    "searchIcon": "search",
+    "selectionStyle": "filledPill",
+    "badgeStyle": "pill",
+    "showFooter": true,
+    "highlightMatches": true
+  },
+  "motion": {
+    "openAnimation": "slideDown",
+    "durationMs": 115
+  }
+}

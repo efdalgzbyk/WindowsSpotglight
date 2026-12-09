@@ -30,6 +30,9 @@ public partial class MainWindow : Window
         _viewModel.RequestHide += (_, _) => HideSpotlight();
     }
 
+    public event EventHandler? SpotlightOpened;
+    public event EventHandler? SpotlightClosed;
+
     public void AllowExit()
     {
         _isExiting = true;
@@ -43,10 +46,9 @@ public partial class MainWindow : Window
             return;
         }
 
-        AppSettings settings = _viewModel.Settings;
-        if (settings.EnableAcrylicBlur)
+        if (_viewModel.EnableAcrylicBlur)
         {
-            uint tint = ThemeService.GetAcrylicAbgrColor(settings);
+            uint tint = ThemeService.GetAcrylicAbgrColor(_viewModel.Theme);
             NativeMethods.SetAcrylicBackdrop(hwnd, enable: true, tint);
             ApplyRoundedClipRegion(hwnd);
         }
@@ -93,6 +95,7 @@ public partial class MainWindow : Window
             PlayEntranceAnimation();
             Activate();
             FocusSearchInput();
+            SpotlightOpened?.Invoke(this, EventArgs.Empty);
         }
         finally
         {
@@ -109,27 +112,44 @@ public partial class MainWindow : Window
 
         Hide();
         _viewModel.Reset();
+        SpotlightClosed?.Invoke(this, EventArgs.Empty);
     }
 
     private void PlayEntranceAnimation()
     {
-        if (!_viewModel.Settings.EnableOpenAnimation)
+        ThemeMotion motion = _viewModel.Theme.Motion;
+        string mode = motion.OpenAnimation?.ToLowerInvariant() ?? "slidedown";
+
+        RootContainer.BeginAnimation(OpacityProperty, null);
+        EntranceTranslate.BeginAnimation(TranslateTransform.YProperty, null);
+        EntranceScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+        EntranceScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+
+        RootContainer.Opacity = 1.0;
+        EntranceTranslate.Y = 0;
+        EntranceScale.ScaleX = 1.0;
+        EntranceScale.ScaleY = 1.0;
+
+        if (mode == "none")
         {
-            RootContainer.BeginAnimation(OpacityProperty, null);
-            EntranceTranslate.BeginAnimation(TranslateTransform.YProperty, null);
-            RootContainer.Opacity = 1.0;
-            EntranceTranslate.Y = 0;
             return;
         }
 
-        var duration = TimeSpan.FromMilliseconds(115);
+        var duration = TimeSpan.FromMilliseconds(Math.Clamp(motion.DurationMs, 60, 250));
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
 
-        var fade = new DoubleAnimation(0.0, 1.0, duration) { EasingFunction = ease };
-        var slide = new DoubleAnimation(-8.0, 0.0, duration) { EasingFunction = ease };
+        RootContainer.BeginAnimation(OpacityProperty, new DoubleAnimation(0.0, 1.0, duration) { EasingFunction = ease });
 
-        RootContainer.BeginAnimation(OpacityProperty, fade);
-        EntranceTranslate.BeginAnimation(TranslateTransform.YProperty, slide);
+        if (mode == "slidedown")
+        {
+            EntranceTranslate.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-10.0, 0.0, duration) { EasingFunction = ease });
+        }
+        else if (mode == "scalepop")
+        {
+            var scaleAnim = new DoubleAnimation(0.955, 1.0, duration) { EasingFunction = ease };
+            EntranceScale.BeginAnimation(ScaleTransform.ScaleXProperty, scaleAnim);
+            EntranceScale.BeginAnimation(ScaleTransform.ScaleYProperty, scaleAnim);
+        }
     }
 
     private void PositionInUpperThird()
@@ -205,13 +225,12 @@ public partial class MainWindow : Window
         DpiScale dpi = VisualTreeHelper.GetDpi(this);
         int pxWidth = (int)Math.Round(ActualWidth * dpi.DpiScaleX);
         int pxHeight = (int)Math.Round(ActualHeight * dpi.DpiScaleY);
-        int diameterX = (int)Math.Round(_viewModel.Settings.CornerRadius * 2.0 * dpi.DpiScaleX);
-        int diameterY = (int)Math.Round(_viewModel.Settings.CornerRadius * 2.0 * dpi.DpiScaleY);
+        int diameterX = (int)Math.Round(_viewModel.Theme.Layout.CornerRadius * 2.0 * dpi.DpiScaleX);
+        int diameterY = (int)Math.Round(_viewModel.Theme.Layout.CornerRadius * 2.0 * dpi.DpiScaleY);
 
         IntPtr region = NativeMethods.CreateRoundRectRgn(0, 0, pxWidth + 1, pxHeight + 1, diameterX, diameterY);
         if (region != IntPtr.Zero)
         {
-            // Ownership of the HRGN transfers to Windows on success
             if (NativeMethods.SetWindowRgn(hwnd, region, true) == 0)
             {
                 NativeMethods.DeleteObject(region);
@@ -221,7 +240,7 @@ public partial class MainWindow : Window
 
     private void Window_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (IsVisible && _viewModel.Settings.EnableAcrylicBlur)
+        if (IsVisible && _viewModel.EnableAcrylicBlur)
         {
             IntPtr hwnd = new WindowInteropHelper(this).Handle;
             if (hwnd != IntPtr.Zero)
@@ -287,7 +306,6 @@ public partial class MainWindow : Window
                 break;
 
             case Key.C when mods == ModifierKeys.Control:
-                // Copy selected item path/result unless the user highlighted text inside the search input
                 if (SearchTextBox.SelectionLength == 0 && _viewModel.CopySelectedToClipboard())
                 {
                     e.Handled = true;
@@ -329,10 +347,7 @@ public partial class MainWindow : Window
     private void ResultsListBox_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
         SearchResultItem? clicked = FindClickedItem(e.OriginalSource as DependencyObject);
-        if (clicked is null)
-        {
-            return;
-        }
+        if (clicked is null) return;
 
         int index = _viewModel.Results.IndexOf(clicked);
         if (index >= 0)

@@ -16,6 +16,8 @@ public sealed class SettingsService
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        PropertyNameCaseInsensitive = true,
         WriteIndented = true
     };
 
@@ -61,10 +63,12 @@ public sealed class SettingsService
         }
         catch
         {
-            // Fall back to clean defaults if settings file is corrupted
+            // Fall back to clean defaults
         }
 
-        return new AppSettings();
+        var defaults = new AppSettings();
+        Sanitize(defaults);
+        return defaults;
     }
 
     private void Save(AppSettings settings)
@@ -90,18 +94,17 @@ public sealed class SettingsService
 
     private static void Sanitize(AppSettings settings)
     {
-        settings.CornerRadius = Math.Clamp(settings.CornerRadius, 0.0, 32.0);
-        settings.CardWidth = Math.Clamp(settings.CardWidth, 500.0, 900.0);
-        settings.SearchBarHeight = Math.Clamp(settings.SearchBarHeight, 46.0, 76.0);
-        settings.BackgroundOpacity = Math.Clamp(settings.BackgroundOpacity, 0.55, 1.0);
         settings.MaxVisibleResults = Math.Clamp(settings.MaxVisibleResults, 4, 12);
         settings.CustomFolders ??= [];
         settings.WebShortcuts ??= AppSettings.CreateDefaultWebShortcuts();
-
         if (settings.WebShortcuts.Count == 0)
         {
             settings.WebShortcuts = AppSettings.CreateDefaultWebShortcuts();
         }
+
+        settings.ActiveTheme ??= BuiltInThemes.CreateMacOsMidnightGlass();
+        settings.ActiveTheme.Sanitize();
+        settings.ActiveThemeId = settings.ActiveTheme.Id;
     }
 
     private static void ApplyStartupSetting(bool enable)
@@ -129,7 +132,7 @@ public sealed class SettingsService
         }
         catch
         {
-            // Registry access may be restricted by enterprise policy
+            // Ignore restricted registry
         }
     }
 }

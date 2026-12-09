@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -18,6 +19,10 @@ public partial class App : Application
 
     private Mutex? _instanceMutex;
     private SettingsService? _settingsService;
+    private ThemeManagerService? _themeManager;
+    private ThemeImageLoaderService? _themeImageLoader;
+    private ProtocolHandlerService? _protocolHandler;
+    private MemoryOptimizerService? _memoryOptimizer;
     private GlobalHotkeyService? _hotkeyService;
     private TrayIconService? _trayIconService;
     private IconExtractorService? _iconExtractor;
@@ -36,21 +41,43 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        string? startupArg = e.Args.Length > 0 ? e.Args[0] : null;
+        bool isUninstallRequest = string.Equals(startupArg, UninstallerService.UninstallArg, StringComparison.OrdinalIgnoreCase);
+
         _instanceMutex = new Mutex(initiallyOwned: true, name: SingleInstanceMutexName, out bool createdNew);
         if (!createdNew)
         {
+            // Forward --uninstall, winspotlight:// URI, or .wstheme file path to the running primary instance
+            if (!string.IsNullOrWhiteSpace(startupArg))
+            {
+                ProtocolHandlerService.TryForwardToRunningInstance(startupArg);
+            }
+
             Shutdown();
+            return;
+        }
+
+        // Cold-start uninstall directly from Windows Settings -> Apps -> Installed Apps -> Uninstall
+        if (isUninstallRequest)
+        {
+            RunStandaloneUninstallAndExit();
             return;
         }
 
         _lifecycleCts = new CancellationTokenSource();
 
-        // 1. Settings & Theme
+        // 1. Settings, Theme Engine, Protocol & Windows Installed Apps Registration
         _settingsService = new SettingsService();
-        ThemeService.ApplyToResources(Resources, _settingsService.Current);
+        _themeManager = new ThemeManagerService();
+        _themeImageLoader = new ThemeImageLoaderService();
 
-        // 2. Core v2 Services
+        ThemeService.ApplyToResources(Resources, _settingsService.Current.ActiveTheme);
+        ProtocolHandlerService.EnsureProtocolRegistered();
+        UninstallerService.EnsureWindowsAppsEntryRegistered();
+
+        // 2. Core Services + v3.0 Memory Optimizer
         _iconExtractor = new IconExtractorService();
+        _memoryOptimizer = new MemoryOptimizerService(_iconExtractor);
         var usageTracker = new UsageTrackerService();
         _currencyService = new CurrencyService(_settingsService);
         _clipboardHistory = new ClipboardHistoryService(_settingsService);
@@ -60,7 +87,7 @@ public partial class App : Application
         _appIndexer = new AppIndexerService(_iconExtractor, _settingsService);
         _fileIndexer = new FileIndexerService(_settingsService);
         var calculator = new CalculatorService(_currencyService);
-        var systemCommands = new SystemCommandService(OpenSettingsWindow);
+        var systemCommands = new SystemCommandService(OpenSettingsWindow, StartUninstallFlow);
         var webSearch = new WebSearchService(_settingsService);
 
         var orchestrator = new SearchOrchestratorService(
@@ -76,13 +103,15 @@ public partial class App : Application
             _iconExtractor,
             _settingsService);
 
-        _mainViewModel = new MainViewModel(orchestrator, _iconExtractor, _settingsService);
+        _mainViewModel = new MainViewModel(orchestrator, _iconExtractor, _settingsService, _themeImageLoader);
         _mainViewModel.RequestOpenSettings += (_, _) => OpenSettingsWindow();
 
         _mainWindow = new MainWindow(_mainViewModel);
+        _mainWindow.SpotlightOpened += (_, _) => _memoryOptimizer.CancelPendingTrim();
+        _mainWindow.SpotlightClosed += (_, _) => _memoryOptimizer.ScheduleIdleTrim();
         MainWindow = _mainWindow;
 
-        // 3. Pre-create hidden HWND so global hotkey & clipboard listener work immediately
+        // 3. Pre-create hidden HWND for instant hotkey & clipboard listener
         _mainWindowHandle = new WindowInteropHelper(_mainWindow).EnsureHandle();
         _windowSwitcher.SetSelfWindowHandle(_mainWindowHandle);
         _clipboardHistory.Attach(_mainWindowHandle);
@@ -104,9 +133,118 @@ public partial class App : Application
                 $"{_settingsService.Current.HotkeyDisplay} is in use by another app. Open Settings from the tray icon to choose another shortcut.");
         }
 
-        // 4. Kick off non-blocking background indexing & currency rate check
+        // 4. Start Named Pipe IPC server for winspotlight:// installs & --uninstall requests
+        _protocolHandler = new ProtocolHandlerService();
+        _protocolHandler.IncomingPayloadReceived += (_, payload) =>
+        {
+            Dispatcher.BeginInvoke(() => HandleIncomingPayload(payload));
+        };
+        _protocolHandler.StartListening();
+
+        // 5. Load active theme background image, background indexes, and currency rates
+        _ = _themeImageLoader.LoadActiveImageAsync(_settingsService.Current.ActiveTheme.Surface.BackgroundImage);
         _ = ReindexAllAsync(showNotification: false);
         _ = _currencyService.RefreshRatesAsync(_lifecycleCts.Token);
+
+        // 6. Process cold-start winspotlight:// URI or double-clicked .wstheme file
+        if (!string.IsNullOrWhiteSpace(startupArg))
+        {
+            Dispatcher.BeginInvoke(() => HandleIncomingPayload(startupArg));
+        }
+    }
+
+    private void RunStandaloneUninstallAndExit()
+    {
+        var dialog = new UninstallDialog();
+        if (dialog.ShowDialog() == true)
+        {
+            UninstallerService.PerformUninstall(dialog.RemoveUserData, dialog.RemoveExecutable);
+        }
+
+        Shutdown();
+    }
+
+    private void StartUninstallFlow()
+    {
+        _mainWindow?.HideSpotlight();
+        _settingsWindow?.Close();
+
+        var dialog = new UninstallDialog();
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
+
+        bool removeData = dialog.RemoveUserData;
+        bool removeExe = dialog.RemoveExecutable;
+
+        // Release OS hooks, tray icon, and file watchers cleanly before deleting files/executable
+        _lifecycleCts?.Cancel();
+        _protocolHandler?.Dispose();
+        _clipboardHistory?.Dispose();
+        _hotkeyService?.Dispose();
+        _trayIconService?.Dispose();
+        _fileIndexer?.Dispose();
+        _memoryOptimizer?.Dispose();
+
+        UninstallerService.PerformUninstall(removeData, removeExe);
+
+        _mainWindow?.AllowExit();
+        Shutdown();
+    }
+
+    private void HandleIncomingPayload(string payload)
+    {
+        if (string.Equals(payload, UninstallerService.UninstallArg, StringComparison.OrdinalIgnoreCase))
+        {
+            StartUninstallFlow();
+            return;
+        }
+
+        if (_themeManager is null || _settingsService is null)
+        {
+            return;
+        }
+
+        SpotlightTheme? incoming = null;
+        string sourceDesc;
+
+        if (payload.StartsWith("winspotlight://", StringComparison.OrdinalIgnoreCase))
+        {
+            incoming = _themeManager.TryParseProtocolUri(payload);
+            sourceDesc = "Received via winspotlight:// Web Theme Studio link";
+        }
+        else if (File.Exists(payload) &&
+                 (payload.EndsWith(".wstheme", StringComparison.OrdinalIgnoreCase) ||
+                  payload.EndsWith(".json", StringComparison.OrdinalIgnoreCase)))
+        {
+            incoming = _themeManager.TryLoadFromFile(payload);
+            sourceDesc = $"Importing local file: {Path.GetFileName(payload)}";
+        }
+        else
+        {
+            return;
+        }
+
+        if (incoming is null)
+        {
+            _trayIconService?.ShowBalloonTip("WinSpotlight", "Invalid or unsupported .wstheme payload.");
+            return;
+        }
+
+        var dialog = new ThemeInstallDialog(incoming, sourceDesc);
+        bool? confirmed = dialog.ShowDialog();
+        if (confirmed == true)
+        {
+            SpotlightTheme saved = _themeManager.SaveUserTheme(incoming);
+            AppSettings updated = _settingsService.Current.Clone();
+            updated.ActiveThemeId = saved.Id;
+            updated.ActiveTheme = saved;
+            ApplyUpdatedSettings(updated);
+
+            _trayIconService?.ShowBalloonTip("WinSpotlight Theme Installed", $"Applied '{saved.Name}'!");
+            _mainWindow?.ShowSpotlight();
+        }
     }
 
     private bool RegisterConfiguredHotkey(AppSettings settings)
@@ -124,7 +262,8 @@ public partial class App : Application
 
     private void OpenSettingsWindow()
     {
-        if (_settingsService is null || _clipboardHistory is null)
+        if (_settingsService is null || _themeManager is null || _themeImageLoader is null ||
+            _clipboardHistory is null || _memoryOptimizer is null)
         {
             return;
         }
@@ -137,12 +276,20 @@ public partial class App : Application
 
         var vm = new SettingsViewModel(
             _settingsService,
+            _themeManager,
+            _themeImageLoader,
             _clipboardHistory,
-            () => _ = ReindexAllAsync(showNotification: true));
+            _memoryOptimizer,
+            () => _ = ReindexAllAsync(showNotification: true),
+            StartUninstallFlow);
 
         _settingsWindow = new SettingsWindow(vm, ApplyUpdatedSettings);
-        // Release SettingsWindow completely when closed so it consumes 0 RAM while idle
-        _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+        _settingsWindow.Closed += (_, _) =>
+        {
+            _settingsWindow = null;
+            // Reclaim Settings visual tree memory promptly after close
+            _memoryOptimizer?.ScheduleIdleTrim();
+        };
         _settingsWindow.Show();
         _settingsWindow.Activate();
     }
@@ -161,7 +308,8 @@ public partial class App : Application
                              previous.HotkeyVirtualKey != updated.HotkeyVirtualKey;
 
         _settingsService.Update(updated);
-        ThemeService.ApplyToResources(Resources, updated);
+        ThemeService.ApplyToResources(Resources, updated.ActiveTheme);
+        _ = _themeImageLoader?.LoadActiveImageAsync(updated.ActiveTheme.Surface.BackgroundImage);
         _mainViewModel?.NotifyAppearancePropertiesChanged();
         _mainWindow?.ApplyBackdropAndShape();
         _trayIconService?.UpdateHotkeyLabel(updated.HotkeyDisplay);
@@ -199,6 +347,9 @@ public partial class App : Application
 
             await Dispatcher.InvokeAsync(() => _mainViewModel?.RefreshCurrentQuery());
 
+            // Trim cold-indexing temporary allocations once indexing completes
+            _memoryOptimizer?.ScheduleIdleTrim();
+
             if (showNotification)
             {
                 _trayIconService?.ShowBalloonTip(
@@ -231,6 +382,8 @@ public partial class App : Application
             // Ignore
         }
 
+        _memoryOptimizer?.Dispose();
+        _protocolHandler?.Dispose();
         _clipboardHistory?.Dispose();
         _hotkeyService?.Dispose();
         _trayIconService?.Dispose();

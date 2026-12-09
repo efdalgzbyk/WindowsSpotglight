@@ -1,0 +1,68 @@
+﻿{
+  "schemaVersion": 1,
+  "id": "tokyo-rain-anime",
+  "name": "Tokyo Rain (Anime)",
+  "author": "WinSpotlight",
+  "category": "anime",
+  "layout": {
+    "mode": "unified",
+    "width": 660,
+    "searchBarHeight": 58,
+    "cornerRadius": 18,
+    "resultsCornerRadius": 16,
+    "detachedGap": 10,
+    "borderThickness": 1.4,
+    "itemHeight": 54
+  },
+  "surface": {
+    "backgroundStart": "#14111E",
+    "backgroundEnd": "#0E101A",
+    "backgroundAngle": 90,
+    "opacity": 0.95,
+    "backgroundImage": "https://efdalgzbyk.github.io/WindowsSpotglight/assets/themes/tokyo-rain.jpg",
+    "backgroundImageOpacity": 1,
+    "backgroundImageOverlayColor": "#0D0A18",
+    "backgroundImageOverlayOpacity": 0.54,
+    "backgroundImageStretch": "uniformToFill",
+    "backgroundImageBlur": 2,
+    "borderStart": "#F472B6",
+    "borderEnd": "#38BDF8",
+    "borderAngle": 0,
+    "dividerColor": "#3A2B52",
+    "footerBackground": "#100C1A",
+    "enableAcrylicBlur": false,
+    "shadowColor": "#EC4899",
+    "shadowBlur": 28,
+    "shadowOpacity": 0.45
+  },
+  "colors": {
+    "primaryText": "#F8FAFC",
+    "secondaryText": "#D1D5DB",
+    "mutedText": "#9CA3AF",
+    "accent": "#F472B6",
+    "itemHover": "#2B1E3F",
+    "itemSelected": "#3D264D",
+    "itemSelectedBorder": "#F472B6",
+    "keycapBackground": "#241935",
+    "keycapBorder": "#4F3369",
+    "keycapText": "#F9A8D4"
+  },
+  "typography": {
+    "fontFamily": "Segoe UI Variable Text",
+    "searchFontSize": 18.5,
+    "titleFontSize": 14,
+    "subtitleFontSize": 11.5,
+    "placeholder": "Search apps, music, files, or /commands..."
+  },
+  "components": {
+    "searchIcon": "sparkle",
+    "selectionStyle": "leftBar",
+    "badgeStyle": "pill",
+    "showFooter": true,
+    "highlightMatches": true
+  },
+  "motion": {
+    "openAnimation": "scalePop",
+    "durationMs": 120
+  }
+}

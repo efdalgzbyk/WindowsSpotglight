@@ -1,0 +1,68 @@
+﻿{
+  "schemaVersion": 1,
+  "id": "cyberpunk-neon-rim",
+  "name": "Cyberpunk Neon Rim",
+  "author": "WinSpotlight",
+  "category": "neon",
+  "layout": {
+    "mode": "unified",
+    "width": 660,
+    "searchBarHeight": 58,
+    "cornerRadius": 10,
+    "resultsCornerRadius": 10,
+    "detachedGap": 10,
+    "borderThickness": 1.5,
+    "itemHeight": 54
+  },
+  "surface": {
+    "backgroundStart": "#0E0E18",
+    "backgroundEnd": "#150E22",
+    "backgroundAngle": 120,
+    "opacity": 0.95,
+    "backgroundImage": "",
+    "backgroundImageOpacity": 1,
+    "backgroundImageOverlayColor": "#0D0E14",
+    "backgroundImageOverlayOpacity": 0.54,
+    "backgroundImageStretch": "uniformToFill",
+    "backgroundImageBlur": 0,
+    "borderStart": "#EC4899",
+    "borderEnd": "#22D3EE",
+    "borderAngle": 0,
+    "dividerColor": "#2D1E3E",
+    "footerBackground": "#0B0B14",
+    "enableAcrylicBlur": false,
+    "shadowColor": "#EC4899",
+    "shadowBlur": 30,
+    "shadowOpacity": 0.48
+  },
+  "colors": {
+    "primaryText": "#F8FAFC",
+    "secondaryText": "#94A3B8",
+    "mutedText": "#64748B",
+    "accent": "#22D3EE",
+    "itemHover": "#19192B",
+    "itemSelected": "#1E2238",
+    "itemSelectedBorder": "#22D3EE",
+    "keycapBackground": "#1B162C",
+    "keycapBorder": "#4A2759",
+    "keycapText": "#F472B6"
+  },
+  "typography": {
+    "fontFamily": "Segoe UI Variable Text",
+    "searchFontSize": 18.5,
+    "titleFontSize": 14,
+    "subtitleFontSize": 11.5,
+    "placeholder": "Search apps, files, math, \u003Ecmd, w windows, or /commands..."
+  },
+  "components": {
+    "searchIcon": "bolt",
+    "selectionStyle": "glowOutline",
+    "badgeStyle": "outline",
+    "showFooter": true,
+    "highlightMatches": true
+  },
+  "motion": {
+    "openAnimation": "scalePop",
+    "durationMs": 110
+  }
+}
