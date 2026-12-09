@@ -229,7 +229,8 @@ public sealed class AppIndexerService
                         IconSourcePath: shellUri,
                         Description: isUwp ? "Microsoft Store App" : "Windows Application",
                         SourceLocation: "AppsFolder",
-                        IsStoreApp: true));
+                        IsStoreApp: true,
+                        CharMask: FuzzyMatcher.ComputeCharMask(name.AsSpan())));
                 }
                 finally
                 {
@@ -324,7 +325,8 @@ public sealed class AppIndexerService
                 IconSourcePath: filePath,
                 Description: resolved?.Description,
                 SourceLocation: sourceLabel,
-                IsStoreApp: false);
+                IsStoreApp: false,
+                CharMask: FuzzyMatcher.ComputeCharMask(displayName.AsSpan()));
         }
 
         return new IndexedApp(
@@ -337,12 +339,14 @@ public sealed class AppIndexerService
             IconSourcePath: filePath,
             Description: null,
             SourceLocation: sourceLabel,
-            IsStoreApp: false);
+            IsStoreApp: false,
+            CharMask: FuzzyMatcher.ComputeCharMask(displayName.AsSpan()));
     }
 
     private void WarmIconCache(IReadOnlyList<IndexedApp> apps, CancellationToken cancellationToken)
     {
-        foreach (IndexedApp app in apps.Take(60))
+        // Warm only the top 18 apps to keep cold-startup RAM and disk I/O ultra-low
+        foreach (IndexedApp app in apps.Take(18))
         {
             if (cancellationToken.IsCancellationRequested)
             {

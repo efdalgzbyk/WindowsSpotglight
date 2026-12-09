@@ -6,6 +6,7 @@ on:
       - master
     paths:
       - "site/**"
+      - "assets/themes/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -35,9 +36,10 @@ jobs:
           enablement: true
       - name: Prepare website files
         run: |
-          mkdir -p _site/assets
+          mkdir -p _site/assets/themes
           cp -R site/. _site/
           cp assets/preview.png _site/assets/preview.png
+          cp -R assets/themes/. _site/assets/themes/
           cp LICENSE _site/LICENSE
       - name: Upload website
         uses: actions/upload-pages-artifact@v3

@@ -19,18 +19,9 @@ public sealed class AppSettings
     public bool EnableWindowSwitcher { get; set; } = true;
     public bool EnableLiveCurrency { get; set; } = true;
 
-    // Appearance & customizable search bar shape
-    public string ThemePreset { get; set; } = "Midnight";     // Midnight, Obsidian, Nord, Light
-    public string ShapePreset { get; set; } = "Spotlight";    // Spotlight, Pill, Sharp, Compact, Wide, Custom
-    public string AccentColorHex { get; set; } = "#6366F1";
-    public double CornerRadius { get; set; } = 14.0;
-    public double CardWidth { get; set; } = 644.0;
-    public double SearchBarHeight { get; set; } = 60.0;
-    public double BackgroundOpacity { get; set; } = 0.92;
-    public bool EnableAcrylicBlur { get; set; }
-    public bool EnableOpenAnimation { get; set; } = true;
-    public bool HighlightMatches { get; set; } = true;
-    public bool ShowFooterHints { get; set; } = true;
+    // Active v1 .wstheme Design Engine state
+    public string ActiveThemeId { get; set; } = "macos-midnight-glass";
+    public SpotlightTheme ActiveTheme { get; set; } = BuiltInThemes.CreateMacOsMidnightGlass();
 
     // Custom indexed directories (added on top of Desktop, Documents, Downloads)
     public List<string> CustomFolders { get; set; } = [];
@@ -50,6 +41,7 @@ public sealed class AppSettings
     public AppSettings Clone()
     {
         var copy = (AppSettings)MemberwiseClone();
+        copy.ActiveTheme = (ActiveTheme ?? BuiltInThemes.CreateMacOsMidnightGlass()).Clone();
         copy.CustomFolders = [.. CustomFolders];
         copy.WebShortcuts = [];
         foreach (WebShortcutEntry entry in WebShortcuts)

@@ -1,0 +1,101 @@
+<Window x:Class="WinSpotlight.Views.UninstallDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Uninstall WinSpotlight"
+        Width="490"
+        SizeToContent="Height"
+        WindowStartupLocation="CenterScreen"
+        ResizeMode="NoResize"
+        Topmost="True"
+        Background="#14141A"
+        Foreground="#F4F4F6"
+        FontFamily="Segoe UI Variable Text, Segoe UI">
+    <StackPanel Margin="24,22">
+        <TextBlock Text="Uninstall WinSpotlight" FontSize="20" FontWeight="Bold" Foreground="#F4F4F6" />
+        <TextBlock Text="WinSpotlight will cleanly remove itself without leaving stray files or registry keys behind."
+                   FontSize="12.5"
+                   Foreground="#9A9AA8"
+                   TextWrapping="Wrap"
+                   Margin="0,4,0,16" />
+
+        <Border Background="#1B1B23"
+                BorderBrush="#2E2E3A"
+                BorderThickness="1"
+                CornerRadius="10"
+                Padding="14,12"
+                Margin="0,0,0,16">
+            <StackPanel>
+                <TextBlock Text="The following items will be cleaned automatically:"
+                           FontSize="12"
+                           FontWeight="SemiBold"
+                           Foreground="#E4E4EA"
+                           Margin="0,0,0,8" />
+                <ItemsControl x:Name="RemovalList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding StringFormat='•  {0}'}"
+                                       FontSize="11.5"
+                                       Foreground="#A1A1B0"
+                                       TextWrapping="Wrap"
+                                       Margin="0,2" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+
+        <CheckBox x:Name="DeleteUserDataCheck"
+                  Content="Also delete saved themes (.wstheme), settings, usage stats &amp; cache"
+                  IsChecked="True"
+                  Foreground="#E4E4EA"
+                  FontSize="12.5"
+                  Margin="0,0,0,8"
+                  Checked="OptionCheck_Changed"
+                  Unchecked="OptionCheck_Changed" />
+
+        <CheckBox x:Name="DeleteExeCheck"
+                  Content="Delete WinSpotlight.exe automatically after closing"
+                  IsChecked="True"
+                  Foreground="#E4E4EA"
+                  FontSize="12.5"
+                  Margin="0,0,0,18"
+                  Checked="OptionCheck_Changed"
+                  Unchecked="OptionCheck_Changed" />
+
+        <TextBlock x:Name="DevModeNotice"
+                   Text="Note: Running from a developer build folder — source build binaries will not be deleted."
+                   FontSize="11"
+                   Foreground="#FBBF24"
+                   TextWrapping="Wrap"
+                   Margin="0,-10,0,14"
+                   Visibility="Collapsed" />
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content="Cancel"
+                    Click="Cancel_Click"
+                    Style="{StaticResource SettingsSecondaryButtonStyle}"
+                    Margin="0,0,10,0" />
+            <Button Content="Uninstall WinSpotlight"
+                    Click="Uninstall_Click"
+                    Cursor="Hand"
+                    Foreground="#FFFFFF"
+                    FontWeight="SemiBold"
+                    FontSize="13"
+                    Padding="16,8"
+                    BorderThickness="0">
+                <Button.Template>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="#E11D48" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#F43F5E" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Button.Template>
+            </Button>
+        </StackPanel>
+    </StackPanel>
+</Window>

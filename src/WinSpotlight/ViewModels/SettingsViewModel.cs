@@ -1,9 +1,15 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Effects;
+using System.Windows.Threading;
 using WinSpotlight.Helpers;
 using WinSpotlight.Models;
 using WinSpotlight.Services;
@@ -15,24 +21,19 @@ public sealed record HotkeyOption(string Label, uint VirtualKey);
 public sealed class SettingsViewModel : ObservableObject
 {
     private readonly SettingsService _settingsService;
+    private readonly ThemeManagerService _themeManager;
+    private readonly ThemeImageLoaderService _imageLoader;
     private readonly ClipboardHistoryService _clipboardHistory;
+    private readonly MemoryOptimizerService _memoryOptimizer;
     private readonly Action _reindexCallback;
+    private readonly Action _uninstallCallback;
+    private readonly Dispatcher _dispatcher;
 
-    private string _activeTab = "Appearance";
-
-    // Appearance
-    private string _themePreset;
-    private string _shapePreset;
-    private string _accentColorHex;
-    private double _cornerRadius;
-    private double _cardWidth;
-    private double _searchBarHeight;
-    private double _backgroundOpacity;
-    private bool _enableAcrylicBlur;
-    private bool _enableOpenAnimation;
-    private bool _highlightMatches;
-    private bool _showFooterHints;
-    private bool _openOnActiveMonitor;
+    private string _activeTab = "Themes";
+    private SpotlightTheme _editingTheme;
+    private SpotlightTheme? _selectedGalleryTheme;
+    private ImageSource? _previewBackgroundImage;
+    private CancellationTokenSource? _previewImageCts;
 
     // Hotkey & General
     private bool _modAlt;
@@ -41,6 +42,7 @@ public sealed class SettingsViewModel : ObservableObject
     private bool _modWin;
     private HotkeyOption _selectedHotkeyKey;
     private bool _startWithWindows;
+    private bool _openOnActiveMonitor;
     private int _maxVisibleResults;
     private bool _indexUwpApps;
     private bool _enableClipboardHistory;
@@ -57,12 +59,21 @@ public sealed class SettingsViewModel : ObservableObject
 
     public SettingsViewModel(
         SettingsService settingsService,
+        ThemeManagerService themeManager,
+        ThemeImageLoaderService imageLoader,
         ClipboardHistoryService clipboardHistory,
-        Action reindexCallback)
+        MemoryOptimizerService memoryOptimizer,
+        Action reindexCallback,
+        Action? uninstallCallback = null)
     {
         _settingsService = settingsService;
+        _themeManager = themeManager;
+        _imageLoader = imageLoader;
         _clipboardHistory = clipboardHistory;
+        _memoryOptimizer = memoryOptimizer;
         _reindexCallback = reindexCallback;
+        _uninstallCallback = uninstallCallback ?? (() => { });
+        _dispatcher = Application.Current?.Dispatcher ?? Dispatcher.CurrentDispatcher;
 
         HotkeyKeys =
         [
@@ -78,25 +89,48 @@ public sealed class SettingsViewModel : ObservableObject
             new HotkeyOption("O", 0x4F)
         ];
 
+        FontOptions = ["Segoe UI Variable Text", "Inter", "Cascadia Code", "JetBrains Mono", "Consolas"];
+        SearchIconOptions = ["search", "sparkle", "terminal", "bolt", "command", "none"];
+        SelectionStyleOptions = ["leftBar", "filledPill", "glowOutline", "minimal"];
+        BadgeStyleOptions = ["pill", "outline", "dot", "hidden"];
+        AnimationOptions = ["slideDown", "scalePop", "fade", "none"];
+        StretchOptions = ["uniformToFill", "uniform", "fill"];
+
+        AvailableThemes = new ObservableCollection<SpotlightTheme>();
         CustomFolders = new ObservableCollection<string>();
         WebShortcuts = new ObservableCollection<WebShortcutEntry>();
 
-        _themePreset = "Midnight";
-        _shapePreset = "Spotlight";
-        _accentColorHex = "#6366F1";
         _selectedHotkeyKey = HotkeyKeys[0];
+        _editingTheme = BuiltInThemes.CreateMacOsMidnightGlass();
 
+        ReloadThemeGallery();
         LoadFrom(_settingsService.Current);
 
         SelectTabCommand = new RelayCommand(p => { if (p is string tab) ActiveTab = tab; });
+        SelectGalleryThemeCommand = new RelayCommand(p => { if (p is SpotlightTheme t) ApplyGalleryTheme(t); });
         ApplyShapePresetCommand = new RelayCommand(p => { if (p is string preset) ApplyShapePreset(preset); });
-        SelectThemeCommand = new RelayCommand(p => { if (p is string theme) ThemePreset = theme; });
-        SelectAccentCommand = new RelayCommand(p => { if (p is string hex) AccentColorHex = hex; });
+        SelectAccentCommand = new RelayCommand(p => { if (p is string hex) AccentHex = hex; });
+        ApplyBorderGradientCommand = new RelayCommand(p => { if (p is string spec) ApplyBorderGradient(spec); });
+        ClearBackgroundImageCommand = new RelayCommand(() =>
+        {
+            BackgroundImage = string.Empty;
+            StatusMessage = "Background image removed.";
+        });
+        OpenWebStudioCommand = new RelayCommand(OpenWebThemeStudio);
+        SaveAsCustomThemeCommand = new RelayCommand(SaveCurrentAsCustomTheme);
+        DeleteSelectedThemeCommand = new RelayCommand(DeleteSelectedUserTheme);
         ClearClipboardCommand = new RelayCommand(() =>
         {
             _clipboardHistory.Clear();
             StatusMessage = "Clipboard history cleared.";
         });
+        OptimizeMemoryCommand = new RelayCommand(() =>
+        {
+            _memoryOptimizer.TrimNow(aggressive: true);
+            OnPropertyChanged(nameof(MemoryUsageLabel));
+            StatusMessage = $"Memory trimmed — {MemoryUsageLabel}";
+        });
+        UninstallAppCommand = new RelayCommand(() => _uninstallCallback());
         ReindexNowCommand = new RelayCommand(() =>
         {
             _reindexCallback();
@@ -134,14 +168,29 @@ public sealed class SettingsViewModel : ObservableObject
     }
 
     public IReadOnlyList<HotkeyOption> HotkeyKeys { get; }
+    public IReadOnlyList<string> FontOptions { get; }
+    public IReadOnlyList<string> SearchIconOptions { get; }
+    public IReadOnlyList<string> SelectionStyleOptions { get; }
+    public IReadOnlyList<string> BadgeStyleOptions { get; }
+    public IReadOnlyList<string> AnimationOptions { get; }
+    public IReadOnlyList<string> StretchOptions { get; }
+
+    public ObservableCollection<SpotlightTheme> AvailableThemes { get; }
     public ObservableCollection<string> CustomFolders { get; }
     public ObservableCollection<WebShortcutEntry> WebShortcuts { get; }
 
     public RelayCommand SelectTabCommand { get; }
+    public RelayCommand SelectGalleryThemeCommand { get; }
     public RelayCommand ApplyShapePresetCommand { get; }
-    public RelayCommand SelectThemeCommand { get; }
     public RelayCommand SelectAccentCommand { get; }
+    public RelayCommand ApplyBorderGradientCommand { get; }
+    public RelayCommand ClearBackgroundImageCommand { get; }
+    public RelayCommand OpenWebStudioCommand { get; }
+    public RelayCommand SaveAsCustomThemeCommand { get; }
+    public RelayCommand DeleteSelectedThemeCommand { get; }
     public RelayCommand ClearClipboardCommand { get; }
+    public RelayCommand OptimizeMemoryCommand { get; }
+    public RelayCommand UninstallAppCommand { get; }
     public RelayCommand ReindexNowCommand { get; }
     public RelayCommand RemoveCustomFolderCommand { get; }
     public RelayCommand AddWebShortcutCommand { get; }
@@ -156,7 +205,8 @@ public sealed class SettingsViewModel : ObservableObject
         {
             if (SetProperty(ref _activeTab, value))
             {
-                OnPropertyChanged(nameof(IsAppearanceTab));
+                OnPropertyChanged(nameof(IsThemesTab));
+                OnPropertyChanged(nameof(IsCustomizeTab));
                 OnPropertyChanged(nameof(IsGeneralTab));
                 OnPropertyChanged(nameof(IsFoldersTab));
                 OnPropertyChanged(nameof(IsWebTab));
@@ -164,107 +214,247 @@ public sealed class SettingsViewModel : ObservableObject
         }
     }
 
-    public bool IsAppearanceTab => ActiveTab == "Appearance";
+    public bool IsThemesTab => ActiveTab == "Themes";
+    public bool IsCustomizeTab => ActiveTab == "Customize";
     public bool IsGeneralTab => ActiveTab == "General";
     public bool IsFoldersTab => ActiveTab == "Folders";
     public bool IsWebTab => ActiveTab == "Web";
 
-    public string ThemePreset
+    public SpotlightTheme EditingTheme => _editingTheme;
+
+    public SpotlightTheme? SelectedGalleryTheme
     {
-        get => _themePreset;
+        get => _selectedGalleryTheme;
         set
         {
-            if (SetProperty(ref _themePreset, value))
+            if (SetProperty(ref _selectedGalleryTheme, value) && value is not null)
             {
-                NotifyPreviewBrushesChanged();
+                ApplyGalleryTheme(value);
             }
         }
     }
 
-    public string ShapePreset
+    // Active Theme Editable Properties
+    public string ThemeName
     {
-        get => _shapePreset;
-        set => SetProperty(ref _shapePreset, value);
+        get => _editingTheme.Name;
+        set { _editingTheme.Name = value; OnPropertyChanged(); }
     }
 
-    public string AccentColorHex
+    public string ThemeCategory
     {
-        get => _accentColorHex;
+        get => _editingTheme.Category;
+        set { _editingTheme.Category = value; OnPropertyChanged(); }
+    }
+
+    public bool IsDetachedMode
+    {
+        get => _editingTheme.Layout.Mode.Equals("detached", StringComparison.OrdinalIgnoreCase);
         set
         {
-            if (SetProperty(ref _accentColorHex, value))
-            {
-                NotifyPreviewBrushesChanged();
-            }
+            _editingTheme.Layout.Mode = value ? "detached" : "unified";
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(LayoutModeLabel));
+            NotifyPreviewChanged();
         }
     }
+
+    public string LayoutModeLabel => IsDetachedMode ? "Detached" : "Unified";
 
     public double CornerRadius
     {
-        get => _cornerRadius;
+        get => _editingTheme.Layout.CornerRadius;
         set
         {
-            if (SetProperty(ref _cornerRadius, Math.Round(value)))
+            _editingTheme.Layout.CornerRadius = Math.Round(value);
+            if (!IsDetachedMode)
             {
-                OnPropertyChanged(nameof(PreviewCornerRadius));
-                OnPropertyChanged(nameof(CornerRadiusLabel));
+                _editingTheme.Layout.ResultsCornerRadius = Math.Round(value);
             }
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(CornerRadiusLabel));
+            NotifyPreviewChanged();
         }
     }
 
     public double CardWidth
     {
-        get => _cardWidth;
-        set
-        {
-            if (SetProperty(ref _cardWidth, Math.Round(value)))
-            {
-                OnPropertyChanged(nameof(CardWidthLabel));
-            }
-        }
+        get => _editingTheme.Layout.Width;
+        set { _editingTheme.Layout.Width = Math.Round(value); OnPropertyChanged(); OnPropertyChanged(nameof(CardWidthLabel)); }
     }
 
     public double SearchBarHeight
     {
-        get => _searchBarHeight;
-        set
-        {
-            if (SetProperty(ref _searchBarHeight, Math.Round(value)))
-            {
-                OnPropertyChanged(nameof(SearchBarHeightLabel));
-            }
-        }
+        get => _editingTheme.Layout.SearchBarHeight;
+        set { _editingTheme.Layout.SearchBarHeight = Math.Round(value); OnPropertyChanged(); OnPropertyChanged(nameof(SearchBarHeightLabel)); NotifyPreviewChanged(); }
+    }
+
+    public double BorderThickness
+    {
+        get => _editingTheme.Layout.BorderThickness;
+        set { _editingTheme.Layout.BorderThickness = Math.Round(value, 1); OnPropertyChanged(); OnPropertyChanged(nameof(BorderThicknessLabel)); NotifyPreviewChanged(); }
     }
 
     public double BackgroundOpacity
     {
-        get => _backgroundOpacity;
+        get => _editingTheme.Surface.Opacity;
+        set { _editingTheme.Surface.Opacity = Math.Round(value, 2); OnPropertyChanged(); OnPropertyChanged(nameof(OpacityLabel)); NotifyPreviewChanged(); }
+    }
+
+    public string BackgroundImage
+    {
+        get => _editingTheme.Surface.BackgroundImage;
         set
         {
-            if (SetProperty(ref _backgroundOpacity, Math.Round(value, 2)))
-            {
-                OnPropertyChanged(nameof(OpacityLabel));
-                NotifyPreviewBrushesChanged();
-            }
+            _editingTheme.Surface.BackgroundImage = value ?? string.Empty;
+            OnPropertyChanged();
+            LoadPreviewImageAsync(_editingTheme.Surface.BackgroundImage);
         }
+    }
+
+    public double BackgroundImageOpacity
+    {
+        get => _editingTheme.Surface.BackgroundImageOpacity;
+        set { _editingTheme.Surface.BackgroundImageOpacity = Math.Round(value, 2); OnPropertyChanged(); OnPropertyChanged(nameof(ImageOpacityLabel)); NotifyPreviewChanged(); }
+    }
+
+    public double BackgroundImageBlur
+    {
+        get => _editingTheme.Surface.BackgroundImageBlur;
+        set { _editingTheme.Surface.BackgroundImageBlur = Math.Round(value, 1); OnPropertyChanged(); OnPropertyChanged(nameof(ImageBlurLabel)); NotifyPreviewChanged(); }
+    }
+
+    public double BackgroundImageOverlayOpacity
+    {
+        get => _editingTheme.Surface.BackgroundImageOverlayOpacity;
+        set { _editingTheme.Surface.BackgroundImageOverlayOpacity = Math.Round(value, 2); OnPropertyChanged(); OnPropertyChanged(nameof(ScrimOpacityLabel)); NotifyPreviewChanged(); }
+    }
+
+    public string BackgroundImageStretch
+    {
+        get => _editingTheme.Surface.BackgroundImageStretch;
+        set { _editingTheme.Surface.BackgroundImageStretch = value; OnPropertyChanged(); NotifyPreviewChanged(); }
     }
 
     public bool EnableAcrylicBlur
     {
-        get => _enableAcrylicBlur;
-        set
+        get => _editingTheme.Surface.EnableAcrylicBlur;
+        set { _editingTheme.Surface.EnableAcrylicBlur = value; OnPropertyChanged(); NotifyPreviewChanged(); }
+    }
+
+    public double ShadowBlur
+    {
+        get => _editingTheme.Surface.ShadowBlur;
+        set { _editingTheme.Surface.ShadowBlur = Math.Round(value); OnPropertyChanged(); OnPropertyChanged(nameof(ShadowBlurLabel)); NotifyPreviewChanged(); }
+    }
+
+    public string AccentHex
+    {
+        get => _editingTheme.Colors.Accent;
+        set { _editingTheme.Colors.Accent = value; OnPropertyChanged(); NotifyPreviewChanged(); }
+    }
+
+    public string FontFamilyName
+    {
+        get => _editingTheme.Typography.FontFamily;
+        set { _editingTheme.Typography.FontFamily = value; OnPropertyChanged(); NotifyPreviewChanged(); }
+    }
+
+    public string PlaceholderText
+    {
+        get => _editingTheme.Typography.Placeholder;
+        set { _editingTheme.Typography.Placeholder = value; OnPropertyChanged(); }
+    }
+
+    public string SearchIconName
+    {
+        get => _editingTheme.Components.SearchIcon;
+        set { _editingTheme.Components.SearchIcon = value; OnPropertyChanged(); NotifyPreviewChanged(); }
+    }
+
+    public string SelectionStyleName
+    {
+        get => _editingTheme.Components.SelectionStyle;
+        set { _editingTheme.Components.SelectionStyle = value; OnPropertyChanged(); NotifyPreviewChanged(); }
+    }
+
+    public string BadgeStyleName
+    {
+        get => _editingTheme.Components.BadgeStyle;
+        set { _editingTheme.Components.BadgeStyle = value; OnPropertyChanged(); NotifyPreviewChanged(); }
+    }
+
+    public bool HighlightMatches
+    {
+        get => _editingTheme.Components.HighlightMatches;
+        set { _editingTheme.Components.HighlightMatches = value; OnPropertyChanged(); }
+    }
+
+    public bool ShowFooterHints
+    {
+        get => _editingTheme.Components.ShowFooter;
+        set { _editingTheme.Components.ShowFooter = value; OnPropertyChanged(); }
+    }
+
+    public string OpenAnimationName
+    {
+        get => _editingTheme.Motion.OpenAnimation;
+        set { _editingTheme.Motion.OpenAnimation = value; OnPropertyChanged(); }
+    }
+
+    // Labels
+    public string CornerRadiusLabel => $"{(int)CornerRadius} px";
+    public string CardWidthLabel => $"{(int)CardWidth} px";
+    public string SearchBarHeightLabel => $"{(int)SearchBarHeight} px";
+    public string BorderThicknessLabel => $"{BorderThickness:0.0} px";
+    public string OpacityLabel => $"{(int)Math.Round(BackgroundOpacity * 100)}%";
+    public string ImageOpacityLabel => $"{(int)Math.Round(BackgroundImageOpacity * 100)}%";
+    public string ImageBlurLabel => $"{BackgroundImageBlur:0.0} px";
+    public string ScrimOpacityLabel => $"{(int)Math.Round(BackgroundImageOverlayOpacity * 100)}%";
+    public string ShadowBlurLabel => $"{(int)ShadowBlur} px";
+
+    // Live Mini Preview Bindings
+    public ImageSource? PreviewBackgroundImage
+    {
+        get => _previewBackgroundImage;
+        private set
         {
-            if (SetProperty(ref _enableAcrylicBlur, value))
+            if (SetProperty(ref _previewBackgroundImage, value))
             {
-                NotifyPreviewBrushesChanged();
+                OnPropertyChanged(nameof(HasPreviewImage));
+                OnPropertyChanged(nameof(PreviewImageBlurEffect));
             }
         }
     }
 
-    public bool EnableOpenAnimation { get => _enableOpenAnimation; set => SetProperty(ref _enableOpenAnimation, value); }
-    public bool HighlightMatches { get => _highlightMatches; set => SetProperty(ref _highlightMatches, value); }
-    public bool ShowFooterHints { get => _showFooterHints; set => SetProperty(ref _showFooterHints, value); }
-    public bool OpenOnActiveMonitor { get => _openOnActiveMonitor; set => SetProperty(ref _openOnActiveMonitor, value); }
+    public bool HasPreviewImage => _previewBackgroundImage is not null;
+    public CornerRadius PreviewCornerRadius => new(CornerRadius);
+    public CornerRadius PreviewInnerCornerRadius => new(Math.Max(0, CornerRadius - BorderThickness));
+    public Thickness PreviewBorderThickness => new(BorderThickness);
+    public Brush PreviewCardBackground => ThemeService.CreateCardBackgroundBrush(_editingTheme);
+    public Brush PreviewCardBorder => ThemeService.CreateCardBorderBrush(_editingTheme);
+    public Brush PreviewPrimaryText => new SolidColorBrush(ThemeService.ParseColor(_editingTheme.Colors.PrimaryText, Colors.White));
+    public Brush PreviewSecondaryText => new SolidColorBrush(ThemeService.ParseColor(_editingTheme.Colors.SecondaryText, Colors.Gray));
+    public Brush PreviewSelectedRow => new SolidColorBrush(ThemeService.ParseColor(_editingTheme.Colors.ItemSelected, Color.FromRgb(45, 45, 58)));
+    public Brush PreviewAccentBrush => new SolidColorBrush(ThemeService.ParseColor(_editingTheme.Colors.Accent, Color.FromRgb(99, 102, 241)));
+    public FontFamily PreviewFontFamily => new($"{_editingTheme.Typography.FontFamily}, Segoe UI Variable Text, Segoe UI");
+    public string PreviewSearchIconData => ThemeService.GetSearchIconPathData(_editingTheme.Components.SearchIcon);
+    public bool PreviewHasSearchIcon => !string.IsNullOrEmpty(PreviewSearchIconData);
+
+    public Brush PreviewImageScrimBrush
+    {
+        get
+        {
+            Color c = ThemeService.ParseColor(_editingTheme.Surface.BackgroundImageOverlayColor, Color.FromRgb(13, 14, 20));
+            byte a = (byte)Math.Clamp((int)Math.Round(_editingTheme.Surface.BackgroundImageOverlayOpacity * 255), 0, 245);
+            return new SolidColorBrush(Color.FromArgb(a, c.R, c.G, c.B));
+        }
+    }
+
+    public Effect? PreviewImageBlurEffect =>
+        HasPreviewImage && _editingTheme.Surface.BackgroundImageBlur > 0.1
+            ? new BlurEffect { Radius = _editingTheme.Surface.BackgroundImageBlur }
+            : null;
 
     // Hotkey & General properties
     public bool ModAlt { get => _modAlt; set { if (SetProperty(ref _modAlt, value)) OnPropertyChanged(nameof(HotkeyPreviewText)); } }
@@ -279,8 +469,8 @@ public sealed class SettingsViewModel : ObservableObject
     }
 
     public string HotkeyPreviewText => BuildHotkeyDisplay();
-
     public bool StartWithWindows { get => _startWithWindows; set => SetProperty(ref _startWithWindows, value); }
+    public bool OpenOnActiveMonitor { get => _openOnActiveMonitor; set => SetProperty(ref _openOnActiveMonitor, value); }
     public int MaxVisibleResults { get => _maxVisibleResults; set => SetProperty(ref _maxVisibleResults, value); }
     public bool IndexUwpApps { get => _indexUwpApps; set => SetProperty(ref _indexUwpApps, value); }
     public bool EnableClipboardHistory { get => _enableClipboardHistory; set => SetProperty(ref _enableClipboardHistory, value); }
@@ -293,38 +483,34 @@ public sealed class SettingsViewModel : ObservableObject
     public string NewPrefix { get => _newPrefix; set => SetProperty(ref _newPrefix, value); }
     public string NewSiteName { get => _newSiteName; set => SetProperty(ref _newSiteName, value); }
     public string NewUrlTemplate { get => _newUrlTemplate; set => SetProperty(ref _newUrlTemplate, value); }
+    public string MemoryUsageLabel => $"Working Set: ~{MemoryOptimizerService.GetCurrentWorkingSetMb():0.0} MB";
     public string StatusMessage { get => _statusMessage; set => SetProperty(ref _statusMessage, value); }
 
-    // Live Preview computed properties
-    public System.Windows.CornerRadius PreviewCornerRadius => new(CornerRadius);
-    public string CornerRadiusLabel => $"{(int)CornerRadius} px";
-    public string CardWidthLabel => $"{(int)CardWidth} px";
-    public string SearchBarHeightLabel => $"{(int)SearchBarHeight} px";
-    public string OpacityLabel => $"{(int)Math.Round(BackgroundOpacity * 100)}%";
-
-    public Brush PreviewCardBackground
+    public bool TryImportThemeFile(string filePath)
     {
-        get
+        SpotlightTheme? imported = _themeManager.TryLoadFromFile(filePath);
+        if (imported is null)
         {
-            ThemePalette p = ThemeService.GetPalette(ThemePreset);
-            byte a = (byte)Math.Clamp((int)((EnableAcrylicBlur ? BackgroundOpacity * 0.72 : BackgroundOpacity) * 255), 110, 255);
-            return new SolidColorBrush(Color.FromArgb(a, p.CardBase.R, p.CardBase.G, p.CardBase.B));
+            StatusMessage = "Could not parse .wstheme file.";
+            return false;
         }
+
+        SpotlightTheme saved = _themeManager.SaveUserTheme(imported);
+        ReloadThemeGallery();
+        ApplyGalleryTheme(saved);
+        StatusMessage = $"Imported theme '{saved.Name}'!";
+        return true;
     }
 
-    public Brush PreviewCardBorder => new SolidColorBrush(ThemeService.GetPalette(ThemePreset).Border);
-    public Brush PreviewPrimaryText => new SolidColorBrush(ThemeService.GetPalette(ThemePreset).PrimaryText);
-    public Brush PreviewSecondaryText => new SolidColorBrush(ThemeService.GetPalette(ThemePreset).SecondaryText);
-    public Brush PreviewSelectedRow => new SolidColorBrush(ThemeService.GetPalette(ThemePreset).ItemSelected);
-    public Brush PreviewAccentBrush => new SolidColorBrush(ThemeService.ParseAccent(AccentColorHex));
+    public void ExportActiveThemeToFile(string filePath)
+    {
+        _themeManager.ExportToFile(_editingTheme, filePath);
+        StatusMessage = $"Exported '{_editingTheme.Name}' to {Path.GetFileName(filePath)}";
+    }
 
     public void AddCustomFolder(string path)
     {
-        if (string.IsNullOrWhiteSpace(path) || !Directory.Exists(path))
-        {
-            return;
-        }
-
+        if (string.IsNullOrWhiteSpace(path) || !Directory.Exists(path)) return;
         if (!CustomFolders.Any(f => f.Equals(path, StringComparison.OrdinalIgnoreCase)))
         {
             CustomFolders.Add(path);
@@ -339,8 +525,6 @@ public sealed class SettingsViewModel : ObservableObject
         if (ModCtrl) modifiers |= NativeMethods.MOD_CONTROL;
         if (ModShift) modifiers |= NativeMethods.MOD_SHIFT;
         if (ModWin) modifiers |= NativeMethods.MOD_WIN;
-
-        // Require at least one modifier key so normal typing is never captured globally
         if (modifiers == 0)
         {
             modifiers = NativeMethods.MOD_ALT;
@@ -348,6 +532,8 @@ public sealed class SettingsViewModel : ObservableObject
         }
 
         uint vk = SelectedHotkeyKey?.VirtualKey ?? NativeMethods.VK_SPACE;
+        SpotlightTheme activeTheme = _editingTheme.Clone();
+        activeTheme.Sanitize();
 
         return new AppSettings
         {
@@ -361,17 +547,8 @@ public sealed class SettingsViewModel : ObservableObject
             EnableClipboardHistory = EnableClipboardHistory,
             EnableWindowSwitcher = EnableWindowSwitcher,
             EnableLiveCurrency = EnableLiveCurrency,
-            ThemePreset = ThemePreset,
-            ShapePreset = ShapePreset,
-            AccentColorHex = AccentColorHex,
-            CornerRadius = CornerRadius,
-            CardWidth = CardWidth,
-            SearchBarHeight = SearchBarHeight,
-            BackgroundOpacity = BackgroundOpacity,
-            EnableAcrylicBlur = EnableAcrylicBlur,
-            EnableOpenAnimation = EnableOpenAnimation,
-            HighlightMatches = HighlightMatches,
-            ShowFooterHints = ShowFooterHints,
+            ActiveThemeId = activeTheme.Id,
+            ActiveTheme = activeTheme,
             CustomFolders = [.. CustomFolders],
             WebShortcuts = WebShortcuts.Select(w => new WebShortcutEntry
             {
@@ -382,20 +559,136 @@ public sealed class SettingsViewModel : ObservableObject
         };
     }
 
+    private void ReloadThemeGallery()
+    {
+        AvailableThemes.Clear();
+        foreach (SpotlightTheme t in _themeManager.GetAllThemes())
+        {
+            AvailableThemes.Add(t);
+        }
+    }
+
+    private void ApplyGalleryTheme(SpotlightTheme theme)
+    {
+        _editingTheme = theme.Clone();
+        _editingTheme.Sanitize();
+        NotifyAllThemePropertiesChanged();
+        LoadPreviewImageAsync(_editingTheme.Surface.BackgroundImage);
+        StatusMessage = $"Selected theme: {_editingTheme.Name}";
+    }
+
+    private void ApplyShapePreset(string preset)
+    {
+        switch (preset)
+        {
+            case "Pill":
+                _editingTheme.Layout.Mode = "detached";
+                _editingTheme.Layout.CornerRadius = 28;
+                _editingTheme.Layout.ResultsCornerRadius = 18;
+                _editingTheme.Layout.Width = 660;
+                _editingTheme.Layout.SearchBarHeight = 56;
+                break;
+            case "Sharp":
+                _editingTheme.Layout.Mode = "unified";
+                _editingTheme.Layout.CornerRadius = 4;
+                _editingTheme.Layout.ResultsCornerRadius = 4;
+                _editingTheme.Layout.Width = 644;
+                _editingTheme.Layout.SearchBarHeight = 56;
+                break;
+            case "Compact":
+                _editingTheme.Layout.Mode = "unified";
+                _editingTheme.Layout.CornerRadius = 12;
+                _editingTheme.Layout.ResultsCornerRadius = 12;
+                _editingTheme.Layout.Width = 560;
+                _editingTheme.Layout.SearchBarHeight = 50;
+                break;
+            case "Wide":
+                _editingTheme.Layout.Mode = "unified";
+                _editingTheme.Layout.CornerRadius = 16;
+                _editingTheme.Layout.ResultsCornerRadius = 16;
+                _editingTheme.Layout.Width = 780;
+                _editingTheme.Layout.SearchBarHeight = 62;
+                break;
+            default: // Spotlight
+                _editingTheme.Layout.Mode = "unified";
+                _editingTheme.Layout.CornerRadius = 16;
+                _editingTheme.Layout.ResultsCornerRadius = 16;
+                _editingTheme.Layout.Width = 648;
+                _editingTheme.Layout.SearchBarHeight = 60;
+                break;
+        }
+
+        NotifyAllThemePropertiesChanged();
+    }
+
+    private void ApplyBorderGradient(string spec)
+    {
+        string[] parts = spec.Split('|');
+        if (parts.Length >= 3)
+        {
+            _editingTheme.Surface.BorderStart = parts[0];
+            _editingTheme.Surface.BorderEnd = parts[1];
+            _editingTheme.Surface.ShadowColor = parts[2];
+            _editingTheme.Layout.BorderThickness = parts[0] == parts[1] ? 1.0 : 1.5;
+            NotifyAllThemePropertiesChanged();
+        }
+    }
+
+    private void SaveCurrentAsCustomTheme()
+    {
+        SpotlightTheme copy = _editingTheme.Clone();
+        if (copy.IsBuiltIn)
+        {
+            copy.Name = $"{copy.Name} (Custom)";
+            copy.Id = SpotlightTheme.Slugify(copy.Name);
+        }
+
+        copy.Author = Environment.UserName;
+        SpotlightTheme saved = _themeManager.SaveUserTheme(copy);
+        ReloadThemeGallery();
+        _editingTheme = saved.Clone();
+        NotifyAllThemePropertiesChanged();
+        StatusMessage = $"Saved custom theme '{saved.Name}'!";
+    }
+
+    private void DeleteSelectedUserTheme()
+    {
+        if (_selectedGalleryTheme is null || _selectedGalleryTheme.IsBuiltIn)
+        {
+            StatusMessage = "Built-in themes cannot be deleted.";
+            return;
+        }
+
+        string name = _selectedGalleryTheme.Name;
+        if (_themeManager.DeleteUserTheme(_selectedGalleryTheme.Id))
+        {
+            ReloadThemeGallery();
+            StatusMessage = $"Deleted custom theme '{name}'.";
+        }
+    }
+
+    private static void OpenWebThemeStudio()
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = ThemeManagerService.WebStudioUrl,
+                UseShellExecute = true
+            });
+        }
+        catch
+        {
+            // Ignore browser launch errors
+        }
+    }
+
     private void LoadFrom(AppSettings s)
     {
-        ThemePreset = s.ThemePreset;
-        ShapePreset = s.ShapePreset;
-        AccentColorHex = s.AccentColorHex;
-        CornerRadius = s.CornerRadius;
-        CardWidth = s.CardWidth;
-        SearchBarHeight = s.SearchBarHeight;
-        BackgroundOpacity = s.BackgroundOpacity;
-        EnableAcrylicBlur = s.EnableAcrylicBlur;
-        EnableOpenAnimation = s.EnableOpenAnimation;
-        HighlightMatches = s.HighlightMatches;
-        ShowFooterHints = s.ShowFooterHints;
-        OpenOnActiveMonitor = s.OpenOnActiveMonitor;
+        _editingTheme = (s.ActiveTheme ?? BuiltInThemes.CreateMacOsMidnightGlass()).Clone();
+        _editingTheme.Sanitize();
+        _selectedGalleryTheme = AvailableThemes.FirstOrDefault(t => t.Id.Equals(_editingTheme.Id, StringComparison.OrdinalIgnoreCase));
+        OnPropertyChanged(nameof(SelectedGalleryTheme));
 
         ModAlt = (s.HotkeyModifiers & NativeMethods.MOD_ALT) != 0;
         ModCtrl = (s.HotkeyModifiers & NativeMethods.MOD_CONTROL) != 0;
@@ -404,6 +697,7 @@ public sealed class SettingsViewModel : ObservableObject
         SelectedHotkeyKey = HotkeyKeys.FirstOrDefault(k => k.VirtualKey == s.HotkeyVirtualKey) ?? HotkeyKeys[0];
 
         StartWithWindows = s.StartWithWindows;
+        OpenOnActiveMonitor = s.OpenOnActiveMonitor;
         MaxVisibleResults = s.MaxVisibleResults;
         IndexUwpApps = s.IndexUwpApps;
         EnableClipboardHistory = s.EnableClipboardHistory;
@@ -426,39 +720,38 @@ public sealed class SettingsViewModel : ObservableObject
                 UrlTemplate = entry.UrlTemplate
             });
         }
+
+        NotifyAllThemePropertiesChanged();
+        LoadPreviewImageAsync(_editingTheme.Surface.BackgroundImage);
     }
 
-    private void ApplyShapePreset(string preset)
+    private void LoadPreviewImageAsync(string source)
     {
-        ShapePreset = preset;
-        switch (preset)
+        _previewImageCts?.Cancel();
+        _previewImageCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _previewImageCts = cts;
+
+        if (string.IsNullOrWhiteSpace(source))
         {
-            case "Pill":
-                CornerRadius = 28;
-                CardWidth = 660;
-                SearchBarHeight = 56;
-                break;
-            case "Sharp":
-                CornerRadius = 4;
-                CardWidth = 644;
-                SearchBarHeight = 56;
-                break;
-            case "Compact":
-                CornerRadius = 12;
-                CardWidth = 560;
-                SearchBarHeight = 50;
-                break;
-            case "Wide":
-                CornerRadius = 16;
-                CardWidth = 780;
-                SearchBarHeight = 62;
-                break;
-            default: // Spotlight
-                CornerRadius = 14;
-                CardWidth = 644;
-                SearchBarHeight = 60;
-                break;
+            PreviewBackgroundImage = null;
+            return;
         }
+
+        _ = Task.Run(async () =>
+        {
+            ImageSource? img = await _imageLoader.LoadPreviewImageAsync(source, cts.Token).ConfigureAwait(false);
+            if (!cts.Token.IsCancellationRequested)
+            {
+                await _dispatcher.InvokeAsync(() =>
+                {
+                    if (!cts.Token.IsCancellationRequested)
+                    {
+                        PreviewBackgroundImage = img;
+                    }
+                });
+            }
+        }, cts.Token);
     }
 
     private void AddWebShortcut()
@@ -504,13 +797,60 @@ public sealed class SettingsViewModel : ObservableObject
         return string.Join(" + ", parts);
     }
 
-    private void NotifyPreviewBrushesChanged()
+    private void NotifyAllThemePropertiesChanged()
     {
+        OnPropertyChanged(nameof(ThemeName));
+        OnPropertyChanged(nameof(ThemeCategory));
+        OnPropertyChanged(nameof(IsDetachedMode));
+        OnPropertyChanged(nameof(LayoutModeLabel));
+        OnPropertyChanged(nameof(CornerRadius));
+        OnPropertyChanged(nameof(CornerRadiusLabel));
+        OnPropertyChanged(nameof(CardWidth));
+        OnPropertyChanged(nameof(CardWidthLabel));
+        OnPropertyChanged(nameof(SearchBarHeight));
+        OnPropertyChanged(nameof(SearchBarHeightLabel));
+        OnPropertyChanged(nameof(BorderThickness));
+        OnPropertyChanged(nameof(BorderThicknessLabel));
+        OnPropertyChanged(nameof(BackgroundOpacity));
+        OnPropertyChanged(nameof(OpacityLabel));
+        OnPropertyChanged(nameof(BackgroundImage));
+        OnPropertyChanged(nameof(BackgroundImageOpacity));
+        OnPropertyChanged(nameof(ImageOpacityLabel));
+        OnPropertyChanged(nameof(BackgroundImageBlur));
+        OnPropertyChanged(nameof(ImageBlurLabel));
+        OnPropertyChanged(nameof(BackgroundImageOverlayOpacity));
+        OnPropertyChanged(nameof(ScrimOpacityLabel));
+        OnPropertyChanged(nameof(BackgroundImageStretch));
+        OnPropertyChanged(nameof(EnableAcrylicBlur));
+        OnPropertyChanged(nameof(ShadowBlur));
+        OnPropertyChanged(nameof(ShadowBlurLabel));
+        OnPropertyChanged(nameof(AccentHex));
+        OnPropertyChanged(nameof(FontFamilyName));
+        OnPropertyChanged(nameof(PlaceholderText));
+        OnPropertyChanged(nameof(SearchIconName));
+        OnPropertyChanged(nameof(SelectionStyleName));
+        OnPropertyChanged(nameof(BadgeStyleName));
+        OnPropertyChanged(nameof(HighlightMatches));
+        OnPropertyChanged(nameof(ShowFooterHints));
+        OnPropertyChanged(nameof(OpenAnimationName));
+        NotifyPreviewChanged();
+    }
+
+    private void NotifyPreviewChanged()
+    {
+        OnPropertyChanged(nameof(PreviewCornerRadius));
+        OnPropertyChanged(nameof(PreviewInnerCornerRadius));
+        OnPropertyChanged(nameof(PreviewBorderThickness));
         OnPropertyChanged(nameof(PreviewCardBackground));
         OnPropertyChanged(nameof(PreviewCardBorder));
         OnPropertyChanged(nameof(PreviewPrimaryText));
         OnPropertyChanged(nameof(PreviewSecondaryText));
         OnPropertyChanged(nameof(PreviewSelectedRow));
         OnPropertyChanged(nameof(PreviewAccentBrush));
+        OnPropertyChanged(nameof(PreviewFontFamily));
+        OnPropertyChanged(nameof(PreviewSearchIconData));
+        OnPropertyChanged(nameof(PreviewHasSearchIcon));
+        OnPropertyChanged(nameof(PreviewImageScrimBrush));
+        OnPropertyChanged(nameof(PreviewImageBlurEffect));
     }
 }

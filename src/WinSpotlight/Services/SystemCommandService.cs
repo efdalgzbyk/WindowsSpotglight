@@ -40,9 +40,12 @@ public sealed class SystemCommandService
         "M9,3 V4 H4 V6 H5 V19 A2,2 0 0,0 7,21 H17 A2,2 0 0,0 19,19 V6 H20 V4 H15 V3 H9 Z " +
         "M7,6 H17 V19 H7 V6 Z M9,8 V17 H11 V8 H9 Z M13,8 V17 H15 V8 H13 Z";
 
+    private const string UninstallGlyph =
+        "M19,4 H15.5 L14.5,3 H9.5 L8.5,4 H5 V6 H19 V4 Z M6,19 A2,2 0 0,0 8,21 H16 A2,2 0 0,0 18,19 V7 H6 V19 Z M10.5,10 L12,11.5 L13.5,10 L15,11.5 L13.5,13 L15,14.5 L13.5,16 L12,14.5 L10.5,16 L9,14.5 L10.5,13 L9,11.5 L10.5,10 Z";
+
     private readonly IReadOnlyList<SystemCommandDefinition> _commands;
 
-    public SystemCommandService(Action? openSettingsAction = null)
+    public SystemCommandService(Action? openSettingsAction = null, Action? uninstallAction = null)
     {
         _commands =
         [
@@ -92,7 +95,15 @@ public sealed class SystemCommandService
                 "Permanently delete Recycle Bin items (requires double Enter confirmation)",
                 TrashGlyph,
                 EmptyRecycleBin,
-                RequiresConfirmation: true)
+                RequiresConfirmation: true),
+
+            new SystemCommandDefinition(
+                "/uninstall",
+                "/uninstall — Uninstall WinSpotlight",
+                "Cleanly remove WinSpotlight, registry keys, shortcuts, and optional data",
+                UninstallGlyph,
+                () => uninstallAction?.Invoke(),
+                RequiresConfirmation: false)
         ];
     }
 

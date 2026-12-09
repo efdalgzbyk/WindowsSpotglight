@@ -4,7 +4,8 @@
 
 **A fast, lightweight, customizable macOS Spotlight-style desktop launcher for Windows built with C# (.NET 8.0) and WPF.**
 
-[![Version](https://img.shields.io/badge/Version-2.0.0-6366F1?style=flat-square)](./src/WinSpotlight/WinSpotlight.csproj)
+[![Version](https://img.shields.io/badge/Version-3.0.0-6366F1?style=flat-square)](./src/WinSpotlight/WinSpotlight.csproj)
+[![Website](https://img.shields.io/badge/Website-Theme%20Studio-EC4899?style=flat-square)](https://efdalgzbyk.github.io/WindowsSpotglight/#theme-studio)
 [![.NET 8.0](https://img.shields.io/badge/.NET-8.0-512BD4?style=flat-square&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
 [![WPF](https://img.shields.io/badge/UI-WPF%20(Windows)-0078D4?style=flat-square&logo=windows&logoColor=white)](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero%203rd--Party-10B981?style=flat-square)](#tech-stack--architecture)
@@ -27,7 +28,12 @@
 
 ---
 
-## Features (v2.0)
+## Features (v3.0)
+
+### Performance, RAM Optimization & Clean Uninstall (v3.0)
+- **64-Bit `CharMask` Pre-Filter & Top-K Search:** Rejects 95%+ of non-matching entries across 25,000 indexed files in a single bitwise CPU instruction with zero LINQ sorting and lazy highlight-index calculation (only for the final visible items).
+- **Idle RAM Trimming (`MemoryOptimizerService`):** Automatically compacts managed memory, prunes stale LRU icons, and trims the Windows process working set (`SetProcessWorkingSetSizeEx`) 4 seconds after the launcher or Settings window closes.
+- **Zero-Residue One-Click Uninstaller:** Accessible from **Windows Settings → Apps → Installed Apps → WinSpotlight → Uninstall**, inside **Settings → General → Uninstall**, or via **`/uninstall`**. Cleanly removes Startup entries, `winspotlight://` & `.wstheme` associations, shortcuts, optional `%LocalAppData%\WinSpotlight` data, and self-deletes `WinSpotlight.exe` on exit (plus standalone fallback [scripts/uninstall-winspotlight.ps1](./scripts/uninstall-winspotlight.ps1)).
 
 ### Core Launcher & System Integration
 - **Global Hotkey & System Tray Lifecycle:** Configurable global hotkey (default `Alt + Space`) via Win32 `RegisterHotKey`, dark-styled `NotifyIcon` tray menu (*Open Spotlight*, *Settings & Appearance*, *Re-index Apps*, *Exit*), and single-instance mutex protection.
@@ -48,12 +54,17 @@
 - **Double-Enter Safety Confirmation:** Destructive system commands (`/restart`, `/shutdown`, `/trash`) arm on the first `Enter` and execute only on a second `Enter` confirmation.
 - **Customizable Web Search Shortcuts:** Built-in `g`, `yt`, `gh`, `wiki`, `tr` prefixes plus user-defined shortcuts and automatic Google fallback when no local matches exist.
 
-### Personalization Studio (`/settings` or `Ctrl + ,`)
-- **Search Bar Shape Presets:** Switch between **Spotlight** (14px), **Pill** (28px capsule), **Sharp** (4px minimal), **Compact** (slim), and **Wide** (developer), or fine-tune corner radius, width, height, and opacity with live sliders.
-- **Themes, Accents & Windows 11 Acrylic Blur:** Choose **Midnight Dark**, **Obsidian**, **Nord Slate**, or **Frosted Light**, pick from 6 accent colors, and toggle real Win32 **Acrylic frosted glass blur** clipped cleanly to your custom corner radius.
+### Design Engine & `.wstheme` Personalization Studio (`/settings` or `Ctrl + ,`)
+- **Declarative `.wstheme` v1 Design Engine:** 100% pure-visual JSON themes shared 1:1 with the **[Web Theme Studio](https://efdalgzbyk.github.io/WindowsSpotglight/#studio)**.
+- **9 Built-in Showcase Themes:** *macOS Midnight Glass*, *Arc Detached Floating*, *Cyberpunk Neon Rim*, *Terminal Mono Pill*, *Frosted Paper Light*, *Nord Sharp Minimal*, plus 3 image-backed themes — **Tokyo Rain (Anime)**, **Midnight JDM (Cars)**, and **Obsidian Rift (Gaming)**.
+- **Custom Background Images (Anime, Cars, Gaming, Local Photos & HTTPS URLs):** Supports adjustable blur, opacity, and dark readability scrims with strict RAM protection (`DecodePixelWidth = 900`, ~1.5 MB per active backdrop).
+- **1-Click Web Install & Drag-and-Drop:** Registers `winspotlight://theme?data=<base64url>` and `.wstheme` file associations (no Admin required) with Named Pipe IPC forwarding into the running tray instance.
+- **Full Visual Control:** Unified vs. Detached floating layouts, gradient backgrounds & neon gradient borders, colored glow shadows, 5 fonts, 6 search icons, 4 selection styles (`leftBar`, `filledPill`, `glowOutline`, `minimal`), 4 badge styles (`pill`, `outline`, `dot`, `hidden`), and 4 open animations (`slideDown`, `scalePop`, `fade`, `none`).
 
 <div align="center">
-  <img src="./assets/settings-preview.png" alt="WinSpotlight Personalization Studio" width="760" />
+  <img src="./assets/preview-jdm.png" alt="WinSpotlight Detached JDM Car Theme" width="760" />
+  <br /><br />
+  <img src="./assets/settings-preview.png" alt="WinSpotlight v2.1 Theme Gallery" width="760" />
 </div>
 
 ---
@@ -81,6 +92,7 @@
 | `/settings` | Open Preferences & Search Bar Appearance Studio | `Command` |
 | `/lock` · `/sleep` | Lock workstation or put PC to sleep | `Command` |
 | `/restart` · `/shutdown` · `/trash` | Restart, shut down, or empty Recycle Bin *(double-Enter confirmed)* | `Command` |
+| `/uninstall` | Open clean zero-residue uninstaller dialog | `Command` |
 | `g` · `yt` · `gh` · `wiki` · `tr <query>` | Quick web search *(editable in Settings)* | `Web` |
 
 ---

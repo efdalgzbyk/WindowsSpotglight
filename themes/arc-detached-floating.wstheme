@@ -1,0 +1,68 @@
+﻿{
+  "schemaVersion": 1,
+  "id": "arc-detached-floating",
+  "name": "Arc Detached Floating",
+  "author": "WinSpotlight",
+  "category": "glass",
+  "layout": {
+    "mode": "detached",
+    "width": 660,
+    "searchBarHeight": 58,
+    "cornerRadius": 22,
+    "resultsCornerRadius": 16,
+    "detachedGap": 10,
+    "borderThickness": 1.2,
+    "itemHeight": 54
+  },
+  "surface": {
+    "backgroundStart": "#1B1929",
+    "backgroundEnd": "#141322",
+    "backgroundAngle": 90,
+    "opacity": 0.94,
+    "backgroundImage": "",
+    "backgroundImageOpacity": 1,
+    "backgroundImageOverlayColor": "#0D0E14",
+    "backgroundImageOverlayOpacity": 0.54,
+    "backgroundImageStretch": "uniformToFill",
+    "backgroundImageBlur": 0,
+    "borderStart": "#4C3E7A",
+    "borderEnd": "#2E3A5C",
+    "borderAngle": 0,
+    "dividerColor": "#2A2640",
+    "footerBackground": "#131120",
+    "enableAcrylicBlur": false,
+    "shadowColor": "#7C3AED",
+    "shadowBlur": 28,
+    "shadowOpacity": 0.44
+  },
+  "colors": {
+    "primaryText": "#F5F3FF",
+    "secondaryText": "#9F95BC",
+    "mutedText": "#6A6187",
+    "accent": "#C084FC",
+    "itemHover": "#252040",
+    "itemSelected": "#31284E",
+    "itemSelectedBorder": "#6D55A8",
+    "keycapBackground": "#241E3A",
+    "keycapBorder": "#3E3460",
+    "keycapText": "#C4B5FD"
+  },
+  "typography": {
+    "fontFamily": "Segoe UI Variable Text",
+    "searchFontSize": 18.5,
+    "titleFontSize": 14,
+    "subtitleFontSize": 11.5,
+    "placeholder": "Jump anywhere, calculate, or run commands..."
+  },
+  "components": {
+    "searchIcon": "sparkle",
+    "selectionStyle": "filledPill",
+    "badgeStyle": "pill",
+    "showFooter": true,
+    "highlightMatches": true
+  },
+  "motion": {
+    "openAnimation": "scalePop",
+    "durationMs": 125
+  }
+}

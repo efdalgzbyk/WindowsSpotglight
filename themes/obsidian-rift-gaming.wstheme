@@ -1,0 +1,68 @@
+﻿{
+  "schemaVersion": 1,
+  "id": "obsidian-rift-gaming",
+  "name": "Obsidian Rift (Gaming)",
+  "author": "WinSpotlight",
+  "category": "gaming",
+  "layout": {
+    "mode": "unified",
+    "width": 660,
+    "searchBarHeight": 58,
+    "cornerRadius": 12,
+    "resultsCornerRadius": 12,
+    "detachedGap": 10,
+    "borderThickness": 1.4,
+    "itemHeight": 54
+  },
+  "surface": {
+    "backgroundStart": "#0A1214",
+    "backgroundEnd": "#0E0C18",
+    "backgroundAngle": 90,
+    "opacity": 0.95,
+    "backgroundImage": "https://efdalgzbyk.github.io/WindowsSpotglight/assets/themes/obsidian-rift.jpg",
+    "backgroundImageOpacity": 1,
+    "backgroundImageOverlayColor": "#091012",
+    "backgroundImageOverlayOpacity": 0.52,
+    "backgroundImageStretch": "uniformToFill",
+    "backgroundImageBlur": 2,
+    "borderStart": "#34D399",
+    "borderEnd": "#A855F7",
+    "borderAngle": 0,
+    "dividerColor": "#203936",
+    "footerBackground": "#080E10",
+    "enableAcrylicBlur": false,
+    "shadowColor": "#10B981",
+    "shadowBlur": 28,
+    "shadowOpacity": 0.42
+  },
+  "colors": {
+    "primaryText": "#F8FAFC",
+    "secondaryText": "#D1D5DB",
+    "mutedText": "#94A3B8",
+    "accent": "#34D399",
+    "itemHover": "#162C29",
+    "itemSelected": "#1A3832",
+    "itemSelectedBorder": "#34D399",
+    "keycapBackground": "#132925",
+    "keycapBorder": "#28574C",
+    "keycapText": "#6EE7B7"
+  },
+  "typography": {
+    "fontFamily": "Segoe UI Variable Text",
+    "searchFontSize": 18.5,
+    "titleFontSize": 14,
+    "subtitleFontSize": 11.5,
+    "placeholder": "Search games, Discord, \u003Ecommands..."
+  },
+  "components": {
+    "searchIcon": "search",
+    "selectionStyle": "glowOutline",
+    "badgeStyle": "pill",
+    "showFooter": true,
+    "highlightMatches": true
+  },
+  "motion": {
+    "openAnimation": "scalePop",
+    "durationMs": 115
+  }
+}

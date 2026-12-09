@@ -9,8 +9,8 @@ using WinSpotlight.Models;
 namespace WinSpotlight.Services;
 
 /// <summary>
-/// Aggregates and ranks results across terminal, clipboard, window switcher, calculator/currency,
-/// web prefixes, system commands, desktop/UWP apps, and indexed files.
+/// High-throughput search orchestrator using 64-bit CharMask bitwise pre-filtering and fixed Top-K selection.
+/// Highlight indices and SearchResultItem objects are materialized ONLY for the final winning items.
 /// </summary>
 public sealed class SearchOrchestratorService
 {
@@ -123,7 +123,10 @@ public sealed class SearchOrchestratorService
             return [webPrefix];
         }
 
-        var candidates = new List<SearchResultItem>(28);
+        ReadOnlySpan<char> qSpan = trimmed.AsSpan();
+        ulong queryMask = FuzzyMatcher.ComputeCharMask(qSpan);
+
+        var candidates = new List<SearchResultItem>(maxResults * 2 + 4);
 
         // 6. Instant Calculator, Unit Converter & Live Currency Converter
         SearchResultItem? calcResult = _calculator.TryEvaluate(trimmed);
@@ -132,8 +135,8 @@ public sealed class SearchOrchestratorService
             candidates.Add(calcResult);
         }
 
-        // 7. Installed Applications (Win32 + UWP/Store)
-        SearchApps(trimmed, candidates);
+        // 7. Installed Applications (Top-K with CharMask pre-filter + frequency boost)
+        SearchAppsTopK(trimmed, qSpan, queryMask, maxResults, candidates);
 
         // 8. Matching Open Windows (when query >= 2 chars)
         if (trimmed.Length >= 2 && _settingsService.Current.EnableWindowSwitcher)
@@ -141,8 +144,8 @@ public sealed class SearchOrchestratorService
             candidates.AddRange(_windowSwitcher.Search(trimmed, listAllIfEmpty: false).Take(3));
         }
 
-        // 9. Local Files & Folders
-        SearchFiles(trimmed, candidates, maxResults);
+        // 9. Local Files & Folders (Top-K with O(1) CharMask rejection — zero LINQ sort over 25k files)
+        SearchFilesTopK(trimmed, qSpan, queryMask, maxResults, candidates);
 
         // 10. Fallback Google Search when no local matches exist
         if (candidates.Count == 0)
@@ -151,11 +154,18 @@ public sealed class SearchOrchestratorService
             return candidates;
         }
 
-        return candidates
-            .OrderByDescending(c => c.Score)
-            .ThenBy(c => c.Title, StringComparer.OrdinalIgnoreCase)
-            .Take(maxResults)
-            .ToList();
+        candidates.Sort((a, b) =>
+        {
+            int cmp = b.Score.CompareTo(a.Score);
+            return cmp != 0 ? cmp : StringComparer.OrdinalIgnoreCase.Compare(a.Title, b.Title);
+        });
+
+        if (candidates.Count > maxResults)
+        {
+            candidates.RemoveRange(maxResults, candidates.Count - maxResults);
+        }
+
+        return candidates;
     }
 
     public void ExecuteItem(SearchResultItem item)
@@ -200,18 +210,39 @@ public sealed class SearchOrchestratorService
         }
     }
 
-    private void SearchApps(string query, List<SearchResultItem> results)
+    private void SearchAppsTopK(string query, ReadOnlySpan<char> qSpan, ulong queryMask, int k, List<SearchResultItem> results)
     {
         IReadOnlyList<IndexedApp> apps = _appIndexer.GetAppsSnapshot();
+        var topApps = new List<(IndexedApp Item, double Score)>(k + 1);
+        double minScore = double.MinValue;
 
-        foreach (IndexedApp app in apps)
+        for (int i = 0; i < apps.Count; i++)
         {
-            if (!FuzzyMatcher.TryMatch(query, app.Name, out double matchScore, out int[] matchIndices))
+            IndexedApp app = apps[i];
+            if (!FuzzyMatcher.TryScore(qSpan, queryMask, app.Name, app.CharMask, out double matchScore))
             {
                 continue;
             }
 
             double finalScore = matchScore + 120.0 + _usageTracker.GetFrequencyBoost(app.Id);
+            if (topApps.Count == k && finalScore <= minScore)
+            {
+                continue;
+            }
+
+            InsertTopK(topApps, app, finalScore, k, out minScore);
+        }
+
+        bool highlight = _settingsService.Current.ActiveTheme.Components.HighlightMatches;
+        for (int i = 0; i < topApps.Count; i++)
+        {
+            (IndexedApp app, double finalScore) = topApps[i];
+
+            int[]? matchIndices = null;
+            if (highlight)
+            {
+                FuzzyMatcher.TryMatch(query, app.Name, out _, out matchIndices);
+            }
 
             string subtitle = !string.IsNullOrWhiteSpace(app.Description)
                 ? app.Description
@@ -228,7 +259,7 @@ public sealed class SearchOrchestratorService
                     ? app.TargetPath
                     : app.LaunchPath);
 
-            var item = new SearchResultItem
+            results.Add(new SearchResultItem
             {
                 Id = app.Id,
                 Title = app.Name,
@@ -244,39 +275,54 @@ public sealed class SearchOrchestratorService
                 Icon = cachedIcon,
                 ExecuteAction = () => LaunchApplication(app, elevated: false),
                 RunAsAdminAction = app.IsStoreApp ? null : () => LaunchApplication(app, elevated: true)
-            };
-
-            results.Add(item);
+            });
         }
     }
 
-    private void SearchFiles(string query, List<SearchResultItem> results, int maxResults)
+    private void SearchFilesTopK(string query, ReadOnlySpan<char> qSpan, ulong queryMask, int k, List<SearchResultItem> results)
     {
         if (query.Length < 2)
         {
             return;
         }
 
-        var topFiles = new List<(IndexedFile File, double Score, int[] Indices)>(16);
+        var topFiles = new List<(IndexedFile Item, double Score)>(k + 1);
+        double minScore = double.MinValue;
 
         foreach (IndexedFile file in _fileIndexer.GetFilesSnapshot())
         {
-            if (!FuzzyMatcher.TryMatch(query, file.Name, out double matchScore, out int[] matchIndices))
+            // O(1) 64-bit mask check skips 95-99% of non-matching files without touching strings
+            if (!FuzzyMatcher.TryScore(qSpan, queryMask, file.Name, file.CharMask, out double matchScore))
             {
                 continue;
             }
 
-            double score = matchScore + _usageTracker.GetFrequencyBoost($"file:{file.FullPath}");
-            if (file.IsDirectory)
+            double score = matchScore + (file.IsDirectory ? 12.0 : 0.0);
+            if (topFiles.Count == k && score + 80.0 <= minScore)
             {
-                score += 12.0;
+                continue;
             }
 
-            topFiles.Add((file, score, matchIndices));
+            score += _usageTracker.GetFrequencyBoost($"file:{file.FullPath}");
+            if (topFiles.Count == k && score <= minScore)
+            {
+                continue;
+            }
+
+            InsertTopK(topFiles, file, score, k, out minScore);
         }
 
-        foreach ((IndexedFile file, double score, int[] indices) in topFiles.OrderByDescending(x => x.Score).Take(maxResults))
+        bool highlight = _settingsService.Current.ActiveTheme.Components.HighlightMatches;
+        for (int i = 0; i < topFiles.Count; i++)
         {
+            (IndexedFile file, double score) = topFiles[i];
+
+            int[]? matchIndices = null;
+            if (highlight)
+            {
+                FuzzyMatcher.TryMatch(query, file.Name, out _, out matchIndices);
+            }
+
             _iconExtractor.TryGetCachedIcon(file.FullPath, file.IsDirectory, out System.Windows.Media.ImageSource? cachedIcon);
 
             results.Add(new SearchResultItem
@@ -289,12 +335,34 @@ public sealed class SearchOrchestratorService
                 IconPath = file.FullPath,
                 IsDirectory = file.IsDirectory,
                 GlyphPathData = file.IsDirectory ? GenericFolderGlyph : GenericFileGlyph,
-                MatchIndices = indices,
+                MatchIndices = matchIndices,
                 Score = score,
                 Icon = cachedIcon,
                 ExecuteAction = () => OpenFile(file.FullPath)
             });
         }
+    }
+
+    private static void InsertTopK<T>(
+        List<(T Item, double Score)> list,
+        T item,
+        double score,
+        int k,
+        out double newMinScore)
+    {
+        int idx = list.Count;
+        while (idx > 0 && list[idx - 1].Score < score)
+        {
+            idx--;
+        }
+
+        list.Insert(idx, (item, score));
+        if (list.Count > k)
+        {
+            list.RemoveAt(k);
+        }
+
+        newMinScore = list.Count == k ? list[k - 1].Score : double.MinValue;
     }
 
     private static string CompactPath(string path)

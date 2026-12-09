@@ -10,14 +10,17 @@
     <RollForward>Major</RollForward>
     <AssemblyName>WinSpotlight</AssemblyName>
     <RootNamespace>WinSpotlight</RootNamespace>
-    <Version>2.0.0</Version>
+    <Version>3.0.0</Version>
     <Product>WinSpotlight</Product>
-    <Description>Fast, lightweight, customizable macOS Spotlight-style desktop launcher for Windows.</Description>
+    <Description>Fast, ultra-lightweight, customizable macOS Spotlight-style desktop launcher for Windows with .wstheme engine and clean uninstaller.</Description>
     <ApplicationIcon>..\..\assets\app.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
     <Resource Include="..\..\assets\app.ico" Link="Resources\app.ico" />
+    <Resource Include="..\..\assets\themes\tokyo-rain.jpg" Link="Resources\Themes\tokyo-rain.jpg" />
+    <Resource Include="..\..\assets\themes\midnight-jdm.jpg" Link="Resources\Themes\midnight-jdm.jpg" />
+    <Resource Include="..\..\assets\themes\obsidian-rift.jpg" Link="Resources\Themes\obsidian-rift.jpg" />
   </ItemGroup>
 
 </Project>

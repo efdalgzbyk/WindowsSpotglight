@@ -1,4 +1,698 @@
-{
+﻿{
   "schemaVersion": 1,
-  "themes": []
+  "themes": [
+    {
+      "id": "macos-midnight-glass",
+      "name": "macOS Midnight Glass",
+      "author": "WinSpotlight",
+      "category": "glass",
+      "layoutMode": "unified",
+      "accent": "#6366F1",
+      "file": "./themes/macos-midnight-glass.wstheme",
+      "theme": {
+        "schemaVersion": 1,
+        "id": "macos-midnight-glass",
+        "name": "macOS Midnight Glass",
+        "author": "WinSpotlight",
+        "category": "glass",
+        "layout": {
+          "mode": "unified",
+          "width": 648,
+          "searchBarHeight": 60,
+          "cornerRadius": 16,
+          "resultsCornerRadius": 16,
+          "detachedGap": 10,
+          "borderThickness": 1,
+          "itemHeight": 54
+        },
+        "surface": {
+          "backgroundStart": "#1E1E24",
+          "backgroundEnd": "#191A22",
+          "backgroundAngle": 90,
+          "opacity": 0.93,
+          "backgroundImage": "",
+          "backgroundImageOpacity": 1,
+          "backgroundImageOverlayColor": "#0D0E14",
+          "backgroundImageOverlayOpacity": 0.54,
+          "backgroundImageStretch": "uniformToFill",
+          "backgroundImageBlur": 0,
+          "borderStart": "#3C3D4A",
+          "borderEnd": "#3C3D4A",
+          "borderAngle": 0,
+          "dividerColor": "#2A2B36",
+          "footerBackground": "#16171E",
+          "enableAcrylicBlur": false,
+          "shadowColor": "#000000",
+          "shadowBlur": 32,
+          "shadowOpacity": 0.58
+        },
+        "colors": {
+          "primaryText": "#F4F4F6",
+          "secondaryText": "#8E8E9A",
+          "mutedText": "#5D5D68",
+          "accent": "#6366F1",
+          "itemHover": "#262630",
+          "itemSelected": "#2E2F3E",
+          "itemSelectedBorder": "#44455A",
+          "keycapBackground": "#262630",
+          "keycapBorder": "#3A3B48",
+          "keycapText": "#A1A1AA"
+        },
+        "typography": {
+          "fontFamily": "Segoe UI Variable Text",
+          "searchFontSize": 18.5,
+          "titleFontSize": 14,
+          "subtitleFontSize": 11.5,
+          "placeholder": "Search apps, files, math, \u003Ecmd, w windows, or /commands..."
+        },
+        "components": {
+          "searchIcon": "search",
+          "selectionStyle": "leftBar",
+          "badgeStyle": "pill",
+          "showFooter": true,
+          "highlightMatches": true
+        },
+        "motion": {
+          "openAnimation": "slideDown",
+          "durationMs": 115
+        }
+      }
+    },
+    {
+      "id": "arc-detached-floating",
+      "name": "Arc Detached Floating",
+      "author": "WinSpotlight",
+      "category": "glass",
+      "layoutMode": "detached",
+      "accent": "#C084FC",
+      "file": "./themes/arc-detached-floating.wstheme",
+      "theme": {
+        "schemaVersion": 1,
+        "id": "arc-detached-floating",
+        "name": "Arc Detached Floating",
+        "author": "WinSpotlight",
+        "category": "glass",
+        "layout": {
+          "mode": "detached",
+          "width": 660,
+          "searchBarHeight": 58,
+          "cornerRadius": 22,
+          "resultsCornerRadius": 16,
+          "detachedGap": 10,
+          "borderThickness": 1.2,
+          "itemHeight": 54
+        },
+        "surface": {
+          "backgroundStart": "#1B1929",
+          "backgroundEnd": "#141322",
+          "backgroundAngle": 90,
+          "opacity": 0.94,
+          "backgroundImage": "",
+          "backgroundImageOpacity": 1,
+          "backgroundImageOverlayColor": "#0D0E14",
+          "backgroundImageOverlayOpacity": 0.54,
+          "backgroundImageStretch": "uniformToFill",
+          "backgroundImageBlur": 0,
+          "borderStart": "#4C3E7A",
+          "borderEnd": "#2E3A5C",
+          "borderAngle": 0,
+          "dividerColor": "#2A2640",
+          "footerBackground": "#131120",
+          "enableAcrylicBlur": false,
+          "shadowColor": "#7C3AED",
+          "shadowBlur": 28,
+          "shadowOpacity": 0.44
+        },
+        "colors": {
+          "primaryText": "#F5F3FF",
+          "secondaryText": "#9F95BC",
+          "mutedText": "#6A6187",
+          "accent": "#C084FC",
+          "itemHover": "#252040",
+          "itemSelected": "#31284E",
+          "itemSelectedBorder": "#6D55A8",
+          "keycapBackground": "#241E3A",
+          "keycapBorder": "#3E3460",
+          "keycapText": "#C4B5FD"
+        },
+        "typography": {
+          "fontFamily": "Segoe UI Variable Text",
+          "searchFontSize": 18.5,
+          "titleFontSize": 14,
+          "subtitleFontSize": 11.5,
+          "placeholder": "Jump anywhere, calculate, or run commands..."
+        },
+        "components": {
+          "searchIcon": "sparkle",
+          "selectionStyle": "filledPill",
+          "badgeStyle": "pill",
+          "showFooter": true,
+          "highlightMatches": true
+        },
+        "motion": {
+          "openAnimation": "scalePop",
+          "durationMs": 125
+        }
+      }
+    },
+    {
+      "id": "cyberpunk-neon-rim",
+      "name": "Cyberpunk Neon Rim",
+      "author": "WinSpotlight",
+      "category": "neon",
+      "layoutMode": "unified",
+      "accent": "#22D3EE",
+      "file": "./themes/cyberpunk-neon-rim.wstheme",
+      "theme": {
+        "schemaVersion": 1,
+        "id": "cyberpunk-neon-rim",
+        "name": "Cyberpunk Neon Rim",
+        "author": "WinSpotlight",
+        "category": "neon",
+        "layout": {
+          "mode": "unified",
+          "width": 660,
+          "searchBarHeight": 58,
+          "cornerRadius": 10,
+          "resultsCornerRadius": 10,
+          "detachedGap": 10,
+          "borderThickness": 1.5,
+          "itemHeight": 54
+        },
+        "surface": {
+          "backgroundStart": "#0E0E18",
+          "backgroundEnd": "#150E22",
+          "backgroundAngle": 120,
+          "opacity": 0.95,
+          "backgroundImage": "",
+          "backgroundImageOpacity": 1,
+          "backgroundImageOverlayColor": "#0D0E14",
+          "backgroundImageOverlayOpacity": 0.54,
+          "backgroundImageStretch": "uniformToFill",
+          "backgroundImageBlur": 0,
+          "borderStart": "#EC4899",
+          "borderEnd": "#22D3EE",
+          "borderAngle": 0,
+          "dividerColor": "#2D1E3E",
+          "footerBackground": "#0B0B14",
+          "enableAcrylicBlur": false,
+          "shadowColor": "#EC4899",
+          "shadowBlur": 30,
+          "shadowOpacity": 0.48
+        },
+        "colors": {
+          "primaryText": "#F8FAFC",
+          "secondaryText": "#94A3B8",
+          "mutedText": "#64748B",
+          "accent": "#22D3EE",
+          "itemHover": "#19192B",
+          "itemSelected": "#1E2238",
+          "itemSelectedBorder": "#22D3EE",
+          "keycapBackground": "#1B162C",
+          "keycapBorder": "#4A2759",
+          "keycapText": "#F472B6"
+        },
+        "typography": {
+          "fontFamily": "Segoe UI Variable Text",
+          "searchFontSize": 18.5,
+          "titleFontSize": 14,
+          "subtitleFontSize": 11.5,
+          "placeholder": "Search apps, files, math, \u003Ecmd, w windows, or /commands..."
+        },
+        "components": {
+          "searchIcon": "bolt",
+          "selectionStyle": "glowOutline",
+          "badgeStyle": "outline",
+          "showFooter": true,
+          "highlightMatches": true
+        },
+        "motion": {
+          "openAnimation": "scalePop",
+          "durationMs": 110
+        }
+      }
+    },
+    {
+      "id": "terminal-mono-pill",
+      "name": "Terminal Mono Pill",
+      "author": "WinSpotlight",
+      "category": "minimal",
+      "layoutMode": "detached",
+      "accent": "#4ADE80",
+      "file": "./themes/terminal-mono-pill.wstheme",
+      "theme": {
+        "schemaVersion": 1,
+        "id": "terminal-mono-pill",
+        "name": "Terminal Mono Pill",
+        "author": "WinSpotlight",
+        "category": "minimal",
+        "layout": {
+          "mode": "detached",
+          "width": 660,
+          "searchBarHeight": 54,
+          "cornerRadius": 26,
+          "resultsCornerRadius": 16,
+          "detachedGap": 10,
+          "borderThickness": 1.2,
+          "itemHeight": 52
+        },
+        "surface": {
+          "backgroundStart": "#0D1210",
+          "backgroundEnd": "#0A0E0C",
+          "backgroundAngle": 90,
+          "opacity": 0.96,
+          "backgroundImage": "",
+          "backgroundImageOpacity": 1,
+          "backgroundImageOverlayColor": "#0D0E14",
+          "backgroundImageOverlayOpacity": 0.54,
+          "backgroundImageStretch": "uniformToFill",
+          "backgroundImageBlur": 0,
+          "borderStart": "#1F3B2C",
+          "borderEnd": "#1F3B2C",
+          "borderAngle": 0,
+          "dividerColor": "#192F23",
+          "footerBackground": "#080C0A",
+          "enableAcrylicBlur": false,
+          "shadowColor": "#22C55E",
+          "shadowBlur": 24,
+          "shadowOpacity": 0.35
+        },
+        "colors": {
+          "primaryText": "#DCFCE7",
+          "secondaryText": "#6B9079",
+          "mutedText": "#466351",
+          "accent": "#4ADE80",
+          "itemHover": "#122119",
+          "itemSelected": "#15281E",
+          "itemSelectedBorder": "#2A543D",
+          "keycapBackground": "#13231A",
+          "keycapBorder": "#244734",
+          "keycapText": "#86EFAC"
+        },
+        "typography": {
+          "fontFamily": "Cascadia Code",
+          "searchFontSize": 17,
+          "titleFontSize": 13.5,
+          "subtitleFontSize": 11,
+          "placeholder": "exec \u003E search apps, files, or shell..."
+        },
+        "components": {
+          "searchIcon": "terminal",
+          "selectionStyle": "leftBar",
+          "badgeStyle": "dot",
+          "showFooter": true,
+          "highlightMatches": true
+        },
+        "motion": {
+          "openAnimation": "fade",
+          "durationMs": 95
+        }
+      }
+    },
+    {
+      "id": "frosted-paper-light",
+      "name": "Frosted Paper Light",
+      "author": "WinSpotlight",
+      "category": "light",
+      "layoutMode": "unified",
+      "accent": "#2563EB",
+      "file": "./themes/frosted-paper-light.wstheme",
+      "theme": {
+        "schemaVersion": 1,
+        "id": "frosted-paper-light",
+        "name": "Frosted Paper Light",
+        "author": "WinSpotlight",
+        "category": "light",
+        "layout": {
+          "mode": "unified",
+          "width": 648,
+          "searchBarHeight": 60,
+          "cornerRadius": 16,
+          "resultsCornerRadius": 16,
+          "detachedGap": 10,
+          "borderThickness": 1,
+          "itemHeight": 54
+        },
+        "surface": {
+          "backgroundStart": "#FFFFFF",
+          "backgroundEnd": "#F8FAFC",
+          "backgroundAngle": 90,
+          "opacity": 0.96,
+          "backgroundImage": "",
+          "backgroundImageOpacity": 1,
+          "backgroundImageOverlayColor": "#0D0E14",
+          "backgroundImageOverlayOpacity": 0.54,
+          "backgroundImageStretch": "uniformToFill",
+          "backgroundImageBlur": 0,
+          "borderStart": "#CBD5E1",
+          "borderEnd": "#CBD5E1",
+          "borderAngle": 0,
+          "dividerColor": "#E2E8F0",
+          "footerBackground": "#F1F5F9",
+          "enableAcrylicBlur": false,
+          "shadowColor": "#1E293B",
+          "shadowBlur": 26,
+          "shadowOpacity": 0.25
+        },
+        "colors": {
+          "primaryText": "#0F172A",
+          "secondaryText": "#64748B",
+          "mutedText": "#94A3B8",
+          "accent": "#2563EB",
+          "itemHover": "#F1F5F9",
+          "itemSelected": "#EFF6FF",
+          "itemSelectedBorder": "#BFDBFE",
+          "keycapBackground": "#E2E8F0",
+          "keycapBorder": "#CBD5E1",
+          "keycapText": "#475569"
+        },
+        "typography": {
+          "fontFamily": "Segoe UI Variable Text",
+          "searchFontSize": 18.5,
+          "titleFontSize": 14,
+          "subtitleFontSize": 11.5,
+          "placeholder": "Search apps, files, math, \u003Ecmd, w windows, or /commands..."
+        },
+        "components": {
+          "searchIcon": "search",
+          "selectionStyle": "filledPill",
+          "badgeStyle": "pill",
+          "showFooter": true,
+          "highlightMatches": true
+        },
+        "motion": {
+          "openAnimation": "slideDown",
+          "durationMs": 115
+        }
+      }
+    },
+    {
+      "id": "nord-sharp-minimal",
+      "name": "Nord Sharp Minimal",
+      "author": "WinSpotlight",
+      "category": "minimal",
+      "layoutMode": "unified",
+      "accent": "#88C0D0",
+      "file": "./themes/nord-sharp-minimal.wstheme",
+      "theme": {
+        "schemaVersion": 1,
+        "id": "nord-sharp-minimal",
+        "name": "Nord Sharp Minimal",
+        "author": "WinSpotlight",
+        "category": "minimal",
+        "layout": {
+          "mode": "unified",
+          "width": 644,
+          "searchBarHeight": 56,
+          "cornerRadius": 4,
+          "resultsCornerRadius": 4,
+          "detachedGap": 10,
+          "borderThickness": 1,
+          "itemHeight": 52
+        },
+        "surface": {
+          "backgroundStart": "#242B3A",
+          "backgroundEnd": "#1E2431",
+          "backgroundAngle": 90,
+          "opacity": 0.96,
+          "backgroundImage": "",
+          "backgroundImageOpacity": 1,
+          "backgroundImageOverlayColor": "#0D0E14",
+          "backgroundImageOverlayOpacity": 0.54,
+          "backgroundImageStretch": "uniformToFill",
+          "backgroundImageBlur": 0,
+          "borderStart": "#3B465E",
+          "borderEnd": "#4C5A78",
+          "borderAngle": 0,
+          "dividerColor": "#2E374B",
+          "footerBackground": "#191E2A",
+          "enableAcrylicBlur": false,
+          "shadowColor": "#000000",
+          "shadowBlur": 26,
+          "shadowOpacity": 0.55
+        },
+        "colors": {
+          "primaryText": "#ECEFF4",
+          "secondaryText": "#9AA7BD",
+          "mutedText": "#69768E",
+          "accent": "#88C0D0",
+          "itemHover": "#2A3346",
+          "itemSelected": "#2E384D",
+          "itemSelectedBorder": "#4C5A78",
+          "keycapBackground": "#2A3346",
+          "keycapBorder": "#3F4B64",
+          "keycapText": "#D8DEE9"
+        },
+        "typography": {
+          "fontFamily": "Segoe UI Variable Text",
+          "searchFontSize": 18,
+          "titleFontSize": 14,
+          "subtitleFontSize": 11.5,
+          "placeholder": "Search apps, files, math, \u003Ecmd, w windows, or /commands..."
+        },
+        "components": {
+          "searchIcon": "search",
+          "selectionStyle": "leftBar",
+          "badgeStyle": "dot",
+          "showFooter": true,
+          "highlightMatches": true
+        },
+        "motion": {
+          "openAnimation": "fade",
+          "durationMs": 100
+        }
+      }
+    },
+    {
+      "id": "tokyo-rain-anime",
+      "name": "Tokyo Rain (Anime)",
+      "author": "WinSpotlight",
+      "category": "anime",
+      "layoutMode": "unified",
+      "accent": "#F472B6",
+      "file": "./themes/tokyo-rain-anime.wstheme",
+      "theme": {
+        "schemaVersion": 1,
+        "id": "tokyo-rain-anime",
+        "name": "Tokyo Rain (Anime)",
+        "author": "WinSpotlight",
+        "category": "anime",
+        "layout": {
+          "mode": "unified",
+          "width": 660,
+          "searchBarHeight": 58,
+          "cornerRadius": 18,
+          "resultsCornerRadius": 16,
+          "detachedGap": 10,
+          "borderThickness": 1.4,
+          "itemHeight": 54
+        },
+        "surface": {
+          "backgroundStart": "#14111E",
+          "backgroundEnd": "#0E101A",
+          "backgroundAngle": 90,
+          "opacity": 0.95,
+          "backgroundImage": "https://efdalgzbyk.github.io/WindowsSpotglight/assets/themes/tokyo-rain.jpg",
+          "backgroundImageOpacity": 1,
+          "backgroundImageOverlayColor": "#0D0A18",
+          "backgroundImageOverlayOpacity": 0.54,
+          "backgroundImageStretch": "uniformToFill",
+          "backgroundImageBlur": 2,
+          "borderStart": "#F472B6",
+          "borderEnd": "#38BDF8",
+          "borderAngle": 0,
+          "dividerColor": "#3A2B52",
+          "footerBackground": "#100C1A",
+          "enableAcrylicBlur": false,
+          "shadowColor": "#EC4899",
+          "shadowBlur": 28,
+          "shadowOpacity": 0.45
+        },
+        "colors": {
+          "primaryText": "#F8FAFC",
+          "secondaryText": "#D1D5DB",
+          "mutedText": "#9CA3AF",
+          "accent": "#F472B6",
+          "itemHover": "#2B1E3F",
+          "itemSelected": "#3D264D",
+          "itemSelectedBorder": "#F472B6",
+          "keycapBackground": "#241935",
+          "keycapBorder": "#4F3369",
+          "keycapText": "#F9A8D4"
+        },
+        "typography": {
+          "fontFamily": "Segoe UI Variable Text",
+          "searchFontSize": 18.5,
+          "titleFontSize": 14,
+          "subtitleFontSize": 11.5,
+          "placeholder": "Search apps, music, files, or /commands..."
+        },
+        "components": {
+          "searchIcon": "sparkle",
+          "selectionStyle": "leftBar",
+          "badgeStyle": "pill",
+          "showFooter": true,
+          "highlightMatches": true
+        },
+        "motion": {
+          "openAnimation": "scalePop",
+          "durationMs": 120
+        }
+      }
+    },
+    {
+      "id": "midnight-jdm-cars",
+      "name": "Midnight JDM (Cars)",
+      "author": "WinSpotlight",
+      "category": "cars",
+      "layoutMode": "detached",
+      "accent": "#FB7185",
+      "file": "./themes/midnight-jdm-cars.wstheme",
+      "theme": {
+        "schemaVersion": 1,
+        "id": "midnight-jdm-cars",
+        "name": "Midnight JDM (Cars)",
+        "author": "WinSpotlight",
+        "category": "cars",
+        "layout": {
+          "mode": "detached",
+          "width": 668,
+          "searchBarHeight": 56,
+          "cornerRadius": 22,
+          "resultsCornerRadius": 16,
+          "detachedGap": 10,
+          "borderThickness": 1.4,
+          "itemHeight": 54
+        },
+        "surface": {
+          "backgroundStart": "#110D12",
+          "backgroundEnd": "#0B0D14",
+          "backgroundAngle": 90,
+          "opacity": 0.95,
+          "backgroundImage": "https://efdalgzbyk.github.io/WindowsSpotglight/assets/themes/midnight-jdm.jpg",
+          "backgroundImageOpacity": 1,
+          "backgroundImageOverlayColor": "#0C090D",
+          "backgroundImageOverlayOpacity": 0.56,
+          "backgroundImageStretch": "uniformToFill",
+          "backgroundImageBlur": 1.5,
+          "borderStart": "#F43F5E",
+          "borderEnd": "#38BDF8",
+          "borderAngle": 0,
+          "dividerColor": "#38222B",
+          "footerBackground": "#0E0A0F",
+          "enableAcrylicBlur": false,
+          "shadowColor": "#E11D48",
+          "shadowBlur": 28,
+          "shadowOpacity": 0.46
+        },
+        "colors": {
+          "primaryText": "#F8FAFC",
+          "secondaryText": "#D1D5DB",
+          "mutedText": "#9CA3AF",
+          "accent": "#FB7185",
+          "itemHover": "#2B1A22",
+          "itemSelected": "#3B1C28",
+          "itemSelectedBorder": "#FB7185",
+          "keycapBackground": "#26161E",
+          "keycapBorder": "#522838",
+          "keycapText": "#FDA4AF"
+        },
+        "typography": {
+          "fontFamily": "Segoe UI Variable Text",
+          "searchFontSize": 18.5,
+          "titleFontSize": 14,
+          "subtitleFontSize": 11.5,
+          "placeholder": "Launch fast \u2014 apps, units, files..."
+        },
+        "components": {
+          "searchIcon": "bolt",
+          "selectionStyle": "leftBar",
+          "badgeStyle": "pill",
+          "showFooter": true,
+          "highlightMatches": true
+        },
+        "motion": {
+          "openAnimation": "slideDown",
+          "durationMs": 110
+        }
+      }
+    },
+    {
+      "id": "obsidian-rift-gaming",
+      "name": "Obsidian Rift (Gaming)",
+      "author": "WinSpotlight",
+      "category": "gaming",
+      "layoutMode": "unified",
+      "accent": "#34D399",
+      "file": "./themes/obsidian-rift-gaming.wstheme",
+      "theme": {
+        "schemaVersion": 1,
+        "id": "obsidian-rift-gaming",
+        "name": "Obsidian Rift (Gaming)",
+        "author": "WinSpotlight",
+        "category": "gaming",
+        "layout": {
+          "mode": "unified",
+          "width": 660,
+          "searchBarHeight": 58,
+          "cornerRadius": 12,
+          "resultsCornerRadius": 12,
+          "detachedGap": 10,
+          "borderThickness": 1.4,
+          "itemHeight": 54
+        },
+        "surface": {
+          "backgroundStart": "#0A1214",
+          "backgroundEnd": "#0E0C18",
+          "backgroundAngle": 90,
+          "opacity": 0.95,
+          "backgroundImage": "https://efdalgzbyk.github.io/WindowsSpotglight/assets/themes/obsidian-rift.jpg",
+          "backgroundImageOpacity": 1,
+          "backgroundImageOverlayColor": "#091012",
+          "backgroundImageOverlayOpacity": 0.52,
+          "backgroundImageStretch": "uniformToFill",
+          "backgroundImageBlur": 2,
+          "borderStart": "#34D399",
+          "borderEnd": "#A855F7",
+          "borderAngle": 0,
+          "dividerColor": "#203936",
+          "footerBackground": "#080E10",
+          "enableAcrylicBlur": false,
+          "shadowColor": "#10B981",
+          "shadowBlur": 28,
+          "shadowOpacity": 0.42
+        },
+        "colors": {
+          "primaryText": "#F8FAFC",
+          "secondaryText": "#D1D5DB",
+          "mutedText": "#94A3B8",
+          "accent": "#34D399",
+          "itemHover": "#162C29",
+          "itemSelected": "#1A3832",
+          "itemSelectedBorder": "#34D399",
+          "keycapBackground": "#132925",
+          "keycapBorder": "#28574C",
+          "keycapText": "#6EE7B7"
+        },
+        "typography": {
+          "fontFamily": "Segoe UI Variable Text",
+          "searchFontSize": 18.5,
+          "titleFontSize": 14,
+          "subtitleFontSize": 11.5,
+          "placeholder": "Search games, Discord, \u003Ecommands..."
+        },
+        "components": {
+          "searchIcon": "search",
+          "selectionStyle": "glowOutline",
+          "badgeStyle": "pill",
+          "showFooter": true,
+          "highlightMatches": true
+        },
+        "motion": {
+          "openAnimation": "scalePop",
+          "durationMs": 115
+        }
+      }
+    }
+  ]
 }

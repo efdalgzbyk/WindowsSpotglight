@@ -10,4 +10,5 @@ public sealed record IndexedApp(
     string? IconSourcePath,
     string? Description,
     string SourceLocation,
-    bool IsStoreApp = false);
+    bool IsStoreApp = false,
+    ulong CharMask = 0);

@@ -1,0 +1,68 @@
+﻿{
+  "schemaVersion": 1,
+  "id": "macos-midnight-glass",
+  "name": "macOS Midnight Glass",
+  "author": "WinSpotlight",
+  "category": "glass",
+  "layout": {
+    "mode": "unified",
+    "width": 648,
+    "searchBarHeight": 60,
+    "cornerRadius": 16,
+    "resultsCornerRadius": 16,
+    "detachedGap": 10,
+    "borderThickness": 1,
+    "itemHeight": 54
+  },
+  "surface": {
+    "backgroundStart": "#1E1E24",
+    "backgroundEnd": "#191A22",
+    "backgroundAngle": 90,
+    "opacity": 0.93,
+    "backgroundImage": "",
+    "backgroundImageOpacity": 1,
+    "backgroundImageOverlayColor": "#0D0E14",
+    "backgroundImageOverlayOpacity": 0.54,
+    "backgroundImageStretch": "uniformToFill",
+    "backgroundImageBlur": 0,
+    "borderStart": "#3C3D4A",
+    "borderEnd": "#3C3D4A",
+    "borderAngle": 0,
+    "dividerColor": "#2A2B36",
+    "footerBackground": "#16171E",
+    "enableAcrylicBlur": false,
+    "shadowColor": "#000000",
+    "shadowBlur": 32,
+    "shadowOpacity": 0.58
+  },
+  "colors": {
+    "primaryText": "#F4F4F6",
+    "secondaryText": "#8E8E9A",
+    "mutedText": "#5D5D68",
+    "accent": "#6366F1",
+    "itemHover": "#262630",
+    "itemSelected": "#2E2F3E",
+    "itemSelectedBorder": "#44455A",
+    "keycapBackground": "#262630",
+    "keycapBorder": "#3A3B48",
+    "keycapText": "#A1A1AA"
+  },
+  "typography": {
+    "fontFamily": "Segoe UI Variable Text",
+    "searchFontSize": 18.5,
+    "titleFontSize": 14,
+    "subtitleFontSize": 11.5,
+    "placeholder": "Search apps, files, math, \u003Ecmd, w windows, or /commands..."
+  },
+  "components": {
+    "searchIcon": "search",
+    "selectionStyle": "leftBar",
+    "badgeStyle": "pill",
+    "showFooter": true,
+    "highlightMatches": true
+  },
+  "motion": {
+    "openAnimation": "slideDown",
+    "durationMs": 115
+  }
+}

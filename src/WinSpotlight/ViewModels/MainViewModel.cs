@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Effects;
 using System.Windows.Threading;
 using WinSpotlight.Helpers;
 using WinSpotlight.Models;
@@ -17,26 +18,39 @@ public sealed class MainViewModel : ObservableObject
     private readonly SearchOrchestratorService _searchOrchestrator;
     private readonly IconExtractorService _iconExtractor;
     private readonly SettingsService _settingsService;
+    private readonly ThemeImageLoaderService _themeImageLoader;
     private readonly Dispatcher _dispatcher;
 
     private string _searchQuery = string.Empty;
     private int _selectedIndex = -1;
     private string _transientStatus = string.Empty;
+    private ImageSource? _activeBackgroundImage;
     private CancellationTokenSource? _iconLoadCts;
     private CancellationTokenSource? _statusCts;
 
     public MainViewModel(
         SearchOrchestratorService searchOrchestrator,
         IconExtractorService iconExtractor,
-        SettingsService settingsService)
+        SettingsService settingsService,
+        ThemeImageLoaderService themeImageLoader)
     {
         _searchOrchestrator = searchOrchestrator;
         _iconExtractor = iconExtractor;
         _settingsService = settingsService;
+        _themeImageLoader = themeImageLoader;
         _dispatcher = Application.Current?.Dispatcher ?? Dispatcher.CurrentDispatcher;
 
         Results = new ObservableCollection<SearchResultItem>();
         ClearQueryCommand = new RelayCommand(ClearQuery);
+
+        _activeBackgroundImage = _themeImageLoader.CurrentImage;
+        _themeImageLoader.ActiveImageChanged += (_, img) =>
+        {
+            _dispatcher.BeginInvoke(() =>
+            {
+                ActiveBackgroundImage = img;
+            });
+        };
 
         _settingsService.SettingsChanged += (_, _) =>
         {
@@ -48,22 +62,117 @@ public sealed class MainViewModel : ObservableObject
     public event EventHandler? RequestOpenSettings;
 
     public ObservableCollection<SearchResultItem> Results { get; }
-
     public RelayCommand ClearQueryCommand { get; }
 
-    // Dynamic customizable appearance & layout properties
     public AppSettings Settings => _settingsService.Current;
-    public double CardWidth => Settings.CardWidth;
-    public double WindowWidth => Settings.EnableAcrylicBlur ? Settings.CardWidth : Settings.CardWidth + 56.0;
-    public Thickness OuterShadowMargin => Settings.EnableAcrylicBlur ? new Thickness(0) : new Thickness(28, 18, 28, 34);
-    public double SearchBarHeight => Settings.SearchBarHeight;
-    public CornerRadius CardCornerRadius => new(Settings.CornerRadius);
-    public CornerRadius FooterCornerRadius => new(0, 0, Math.Max(0, Settings.CornerRadius - 1.0), Math.Max(0, Settings.CornerRadius - 1.0));
+    public SpotlightTheme Theme => Settings.ActiveTheme;
+
+    // Layout & Shape bindings
+    public bool IsDetachedLayout => Theme.Layout.Mode.Equals("detached", StringComparison.OrdinalIgnoreCase);
+    public bool IsUnifiedLayout => !IsDetachedLayout;
+    public double CardWidth => Theme.Layout.Width;
+    public double WindowWidth => EnableAcrylicBlur ? Theme.Layout.Width : Theme.Layout.Width + 72.0;
+    public Thickness OuterShadowMargin => EnableAcrylicBlur ? new Thickness(0) : new Thickness(36, 24, 36, 40);
+    public double SearchBarHeight => Theme.Layout.SearchBarHeight;
+    public double ItemHeight => Theme.Layout.ItemHeight;
+    public Thickness CardBorderThickness => new(Theme.Layout.BorderThickness);
+    public CornerRadius CardCornerRadius => new(Theme.Layout.CornerRadius);
+    public CornerRadius InnerCardCornerRadius => new(Math.Max(0, Theme.Layout.CornerRadius - Theme.Layout.BorderThickness));
+    public CornerRadius ResultsCornerRadius => new(Theme.Layout.ResultsCornerRadius);
+    public CornerRadius InnerResultsCornerRadius => new(Math.Max(0, Theme.Layout.ResultsCornerRadius - Theme.Layout.BorderThickness));
+    public CornerRadius FooterCornerRadius
+    {
+        get
+        {
+            double r = IsDetachedLayout ? Theme.Layout.ResultsCornerRadius : Theme.Layout.CornerRadius;
+            double inner = Math.Max(0, r - Theme.Layout.BorderThickness);
+            return new CornerRadius(0, 0, inner, inner);
+        }
+    }
+    public Thickness DetachedGapMargin => IsDetachedLayout ? new Thickness(0, Theme.Layout.DetachedGap, 0, 0) : new Thickness(0);
+
+    // Surface, Image & Shadow bindings
+    public bool EnableAcrylicBlur => Theme.Surface.EnableAcrylicBlur && !IsDetachedLayout;
+    public ImageSource? ActiveBackgroundImage
+    {
+        get => _activeBackgroundImage;
+        private set
+        {
+            if (SetProperty(ref _activeBackgroundImage, value))
+            {
+                OnPropertyChanged(nameof(HasBackgroundImage));
+                OnPropertyChanged(nameof(ShowUnifiedImageLayer));
+                OnPropertyChanged(nameof(ShowDetachedImageLayer));
+            }
+        }
+    }
+
+    public bool HasBackgroundImage => _activeBackgroundImage is not null;
+    public bool ShowUnifiedImageLayer => HasBackgroundImage && IsUnifiedLayout;
+    public bool ShowDetachedImageLayer => HasBackgroundImage && IsDetachedLayout;
+    public double BackgroundImageOpacity => Theme.Surface.BackgroundImageOpacity;
+
+    public Stretch BackgroundImageStretch => Theme.Surface.BackgroundImageStretch.ToLowerInvariant() switch
+    {
+        "uniform" => Stretch.Uniform,
+        "fill" => Stretch.Fill,
+        _ => Stretch.UniformToFill
+    };
+
+    public Effect? BackgroundImageBlurEffect
+    {
+        get
+        {
+            if (!HasBackgroundImage || Theme.Surface.BackgroundImageBlur <= 0.1)
+            {
+                return null;
+            }
+
+            var blur = new BlurEffect { Radius = Theme.Surface.BackgroundImageBlur, RenderingBias = RenderingBias.Performance };
+            blur.Freeze();
+            return blur;
+        }
+    }
+
+    public Effect? CardShadowEffect
+    {
+        get
+        {
+            if (EnableAcrylicBlur || Theme.Surface.ShadowBlur <= 0.1 || Theme.Surface.ShadowOpacity <= 0.01)
+            {
+                return null;
+            }
+
+            Color col = ThemeService.ParseColor(Theme.Surface.ShadowColor, Colors.Black);
+            bool isDarkShadow = col.R < 24 && col.G < 24 && col.B < 24;
+            var effect = new DropShadowEffect
+            {
+                Color = col,
+                BlurRadius = Theme.Surface.ShadowBlur,
+                ShadowDepth = isDarkShadow ? 10 : 0,
+                Direction = 270,
+                Opacity = Theme.Surface.ShadowOpacity
+            };
+            effect.Freeze();
+            return effect;
+        }
+    }
+
+    // Typography & Components bindings
+    public FontFamily ThemeFontFamily => new($"{Theme.Typography.FontFamily}, Segoe UI Variable Text, Segoe UI");
+    public double SearchFontSize => Theme.Typography.SearchFontSize;
+    public double TitleFontSize => Theme.Typography.TitleFontSize;
+    public double SubtitleFontSize => Theme.Typography.SubtitleFontSize;
+    public string SearchPlaceholder => Theme.Typography.Placeholder;
+
+    public string SearchIconPathData => ThemeService.GetSearchIconPathData(Theme.Components.SearchIcon);
+    public bool HasSearchIcon => !string.IsNullOrEmpty(SearchIconPathData);
+    public string SelectionStyle => Theme.Components.SelectionStyle;
+    public string BadgeStyle => Theme.Components.BadgeStyle;
+    public bool HighlightMatches => Theme.Components.HighlightMatches;
+    public bool ShowFooterHints => Theme.Components.ShowFooter;
     public string HotkeyDisplay => Settings.HotkeyDisplay;
-    public bool HighlightMatches => Settings.HighlightMatches;
-    public bool ShowFooterHints => Settings.ShowFooterHints;
-    public bool EnableAcrylicBlur => Settings.EnableAcrylicBlur;
-    public double MaxResultsHeight => (Math.Clamp(Settings.MaxVisibleResults, 4, 12) * 58.0) + 12.0;
+    public double MaxResultsHeight => (Math.Clamp(Settings.MaxVisibleResults, 4, 12) * (Theme.Layout.ItemHeight + 4.0)) + 12.0;
 
     public string SearchQuery
     {
@@ -101,11 +210,8 @@ public sealed class MainViewModel : ObservableObject
         _selectedIndex >= 0 && _selectedIndex < Results.Count ? Results[_selectedIndex] : null;
 
     public bool HasResults => Results.Count > 0;
-
     public bool CanRevealSelected => SelectedItem?.CanRevealInExplorer ?? false;
-
     public bool CanRunAsAdminSelected => SelectedItem?.CanRunAsAdmin ?? false;
-
     public string PrimaryActionLabel => SelectedItem?.PrimaryActionHint ?? "Open";
 
     public string TransientStatus
@@ -124,38 +230,26 @@ public sealed class MainViewModel : ObservableObject
 
     public void MoveSelectionDown()
     {
-        if (Results.Count == 0)
-        {
-            return;
-        }
-
+        if (Results.Count == 0) return;
         SelectedIndex = (_selectedIndex + 1) % Results.Count;
     }
 
     public void MoveSelectionUp()
     {
-        if (Results.Count == 0)
-        {
-            return;
-        }
-
+        if (Results.Count == 0) return;
         SelectedIndex = _selectedIndex <= 0 ? Results.Count - 1 : _selectedIndex - 1;
     }
 
     public void ExecuteSelected()
     {
-        SearchResultItem? item = SelectedItem;
-        if (item is null)
+        if (SelectedItem is not null)
         {
-            return;
+            ExecuteItem(SelectedItem);
         }
-
-        ExecuteItem(item);
     }
 
     public void ExecuteItem(SearchResultItem item)
     {
-        // Built-in interactive navigation helper for '/clip' listed under '/'
         if (item.Id == "cmd:/clip" && !string.IsNullOrEmpty(item.Payload))
         {
             SearchQuery = item.Payload;
@@ -167,7 +261,6 @@ public sealed class MainViewModel : ObservableObject
             return;
         }
 
-        // Double-Enter confirmation safety gate for destructive commands (/restart, /shutdown, /trash)
         if (item.RequiresConfirmation && !item.IsArmedForConfirmation)
         {
             DisarmAllConfirmations();
@@ -183,36 +276,22 @@ public sealed class MainViewModel : ObservableObject
 
     public void RunSelectedAsAdmin()
     {
-        SearchResultItem? item = SelectedItem;
-        if (item is null || !item.CanRunAsAdmin)
-        {
-            return;
-        }
-
+        if (SelectedItem is null || !SelectedItem.CanRunAsAdmin) return;
         RequestHide?.Invoke(this, EventArgs.Empty);
-        _searchOrchestrator.RunAsAdmin(item);
+        _searchOrchestrator.RunAsAdmin(SelectedItem);
     }
 
     public void RevealSelectedInExplorer()
     {
-        SearchResultItem? item = SelectedItem;
-        if (item is null || !item.CanRevealInExplorer)
-        {
-            return;
-        }
-
+        if (SelectedItem is null || !SelectedItem.CanRevealInExplorer) return;
         RequestHide?.Invoke(this, EventArgs.Empty);
-        _searchOrchestrator.RevealInExplorer(item);
+        _searchOrchestrator.RevealInExplorer(SelectedItem);
     }
 
     public bool CopySelectedToClipboard()
     {
-        SearchResultItem? item = SelectedItem;
-        string? text = item?.CopyableText;
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            return false;
-        }
+        string? text = SelectedItem?.CopyableText;
+        if (string.IsNullOrWhiteSpace(text)) return false;
 
         try
         {
@@ -232,10 +311,7 @@ public sealed class MainViewModel : ObservableObject
         RequestOpenSettings?.Invoke(this, EventArgs.Empty);
     }
 
-    public void ClearQuery()
-    {
-        SearchQuery = string.Empty;
-    }
+    public void ClearQuery() => SearchQuery = string.Empty;
 
     public void Reset()
     {
@@ -261,16 +337,41 @@ public sealed class MainViewModel : ObservableObject
 
     public void NotifyAppearancePropertiesChanged()
     {
+        OnPropertyChanged(nameof(Theme));
+        OnPropertyChanged(nameof(IsDetachedLayout));
+        OnPropertyChanged(nameof(IsUnifiedLayout));
         OnPropertyChanged(nameof(CardWidth));
         OnPropertyChanged(nameof(WindowWidth));
         OnPropertyChanged(nameof(OuterShadowMargin));
         OnPropertyChanged(nameof(SearchBarHeight));
+        OnPropertyChanged(nameof(ItemHeight));
+        OnPropertyChanged(nameof(CardBorderThickness));
         OnPropertyChanged(nameof(CardCornerRadius));
+        OnPropertyChanged(nameof(InnerCardCornerRadius));
+        OnPropertyChanged(nameof(ResultsCornerRadius));
+        OnPropertyChanged(nameof(InnerResultsCornerRadius));
         OnPropertyChanged(nameof(FooterCornerRadius));
-        OnPropertyChanged(nameof(HotkeyDisplay));
+        OnPropertyChanged(nameof(DetachedGapMargin));
+        OnPropertyChanged(nameof(EnableAcrylicBlur));
+        OnPropertyChanged(nameof(HasBackgroundImage));
+        OnPropertyChanged(nameof(ShowUnifiedImageLayer));
+        OnPropertyChanged(nameof(ShowDetachedImageLayer));
+        OnPropertyChanged(nameof(BackgroundImageOpacity));
+        OnPropertyChanged(nameof(BackgroundImageStretch));
+        OnPropertyChanged(nameof(BackgroundImageBlurEffect));
+        OnPropertyChanged(nameof(CardShadowEffect));
+        OnPropertyChanged(nameof(ThemeFontFamily));
+        OnPropertyChanged(nameof(SearchFontSize));
+        OnPropertyChanged(nameof(TitleFontSize));
+        OnPropertyChanged(nameof(SubtitleFontSize));
+        OnPropertyChanged(nameof(SearchPlaceholder));
+        OnPropertyChanged(nameof(SearchIconPathData));
+        OnPropertyChanged(nameof(HasSearchIcon));
+        OnPropertyChanged(nameof(SelectionStyle));
+        OnPropertyChanged(nameof(BadgeStyle));
         OnPropertyChanged(nameof(HighlightMatches));
         OnPropertyChanged(nameof(ShowFooterHints));
-        OnPropertyChanged(nameof(EnableAcrylicBlur));
+        OnPropertyChanged(nameof(HotkeyDisplay));
         OnPropertyChanged(nameof(MaxResultsHeight));
     }
 
@@ -360,10 +461,7 @@ public sealed class MainViewModel : ObservableObject
             }
         }
 
-        if (pending.Count == 0)
-        {
-            return;
-        }
+        if (pending.Count == 0) return;
 
         var cts = new CancellationTokenSource();
         _iconLoadCts = cts;
@@ -373,10 +471,7 @@ public sealed class MainViewModel : ObservableObject
         {
             foreach (SearchResultItem item in pending)
             {
-                if (token.IsCancellationRequested)
-                {
-                    return;
-                }
+                if (token.IsCancellationRequested) return;
 
                 ImageSource? icon = _iconExtractor.GetIcon(item.IconPath!, item.IsDirectory);
                 if (icon is not null && !token.IsCancellationRequested)
