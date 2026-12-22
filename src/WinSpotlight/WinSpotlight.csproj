@@ -10,7 +10,7 @@
     <RollForward>Major</RollForward>
     <AssemblyName>WinSpotlight</AssemblyName>
     <RootNamespace>WinSpotlight</RootNamespace>
-    <Version>3.0.0</Version>
+    <Version>3.1.0</Version>
     <Product>WinSpotlight</Product>
     <Description>Fast, ultra-lightweight, customizable macOS Spotlight-style desktop launcher for Windows with .wstheme engine and clean uninstaller.</Description>
     <ApplicationIcon>..\..\assets\app.ico</ApplicationIcon>

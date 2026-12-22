@@ -24,6 +24,7 @@ public sealed class SettingsViewModel : ObservableObject
     private readonly ThemeManagerService _themeManager;
     private readonly ThemeImageLoaderService _imageLoader;
     private readonly ClipboardHistoryService _clipboardHistory;
+    private readonly PinnedItemsService _pinnedItems;
     private readonly MemoryOptimizerService _memoryOptimizer;
     private readonly Action _reindexCallback;
     private readonly Action _uninstallCallback;
@@ -45,6 +46,10 @@ public sealed class SettingsViewModel : ObservableObject
     private bool _openOnActiveMonitor;
     private int _maxVisibleResults;
     private bool _indexUwpApps;
+    private bool _indexBrowserBookmarks;
+    private bool _showEmptyQuerySuggestions;
+    private bool _showQuickPreviewByDefault;
+    private bool _enableDirectChromeSearch;
     private bool _enableClipboardHistory;
     private bool _enableWindowSwitcher;
     private bool _enableLiveCurrency;
@@ -62,6 +67,7 @@ public sealed class SettingsViewModel : ObservableObject
         ThemeManagerService themeManager,
         ThemeImageLoaderService imageLoader,
         ClipboardHistoryService clipboardHistory,
+        PinnedItemsService pinnedItems,
         MemoryOptimizerService memoryOptimizer,
         Action reindexCallback,
         Action? uninstallCallback = null)
@@ -70,6 +76,7 @@ public sealed class SettingsViewModel : ObservableObject
         _themeManager = themeManager;
         _imageLoader = imageLoader;
         _clipboardHistory = clipboardHistory;
+        _pinnedItems = pinnedItems;
         _memoryOptimizer = memoryOptimizer;
         _reindexCallback = reindexCallback;
         _uninstallCallback = uninstallCallback ?? (() => { });
@@ -123,6 +130,11 @@ public sealed class SettingsViewModel : ObservableObject
         {
             _clipboardHistory.Clear();
             StatusMessage = "Clipboard history cleared.";
+        });
+        ClearPinnedItemsCommand = new RelayCommand(() =>
+        {
+            _pinnedItems.Clear();
+            StatusMessage = "Pinned Quick Access items cleared.";
         });
         OptimizeMemoryCommand = new RelayCommand(() =>
         {
@@ -189,6 +201,7 @@ public sealed class SettingsViewModel : ObservableObject
     public RelayCommand SaveAsCustomThemeCommand { get; }
     public RelayCommand DeleteSelectedThemeCommand { get; }
     public RelayCommand ClearClipboardCommand { get; }
+    public RelayCommand ClearPinnedItemsCommand { get; }
     public RelayCommand OptimizeMemoryCommand { get; }
     public RelayCommand UninstallAppCommand { get; }
     public RelayCommand ReindexNowCommand { get; }
@@ -469,10 +482,40 @@ public sealed class SettingsViewModel : ObservableObject
     }
 
     public string HotkeyPreviewText => BuildHotkeyDisplay();
-    public bool StartWithWindows { get => _startWithWindows; set => SetProperty(ref _startWithWindows, value); }
+    public bool StartWithWindows
+    {
+        get => _startWithWindows;
+        set
+        {
+            if (SetProperty(ref _startWithWindows, value))
+            {
+                OnPropertyChanged(nameof(StartupStatusHint));
+            }
+        }
+    }
+
+    public string StartupStatusHint
+    {
+        get
+        {
+            if (StartWithWindows && StartupService.IsDisabledByWindowsStartupApps())
+            {
+                return "Currently blocked by Windows Task Manager Startup Apps — click Save & Apply to re-enable.";
+            }
+
+            return StartWithWindows
+                ? "Enabled — WinSpotlight starts silently in the System Tray whenever you sign in to Windows."
+                : "Disabled — WinSpotlight will only run when launched manually.";
+        }
+    }
+
     public bool OpenOnActiveMonitor { get => _openOnActiveMonitor; set => SetProperty(ref _openOnActiveMonitor, value); }
     public int MaxVisibleResults { get => _maxVisibleResults; set => SetProperty(ref _maxVisibleResults, value); }
     public bool IndexUwpApps { get => _indexUwpApps; set => SetProperty(ref _indexUwpApps, value); }
+    public bool IndexBrowserBookmarks { get => _indexBrowserBookmarks; set => SetProperty(ref _indexBrowserBookmarks, value); }
+    public bool ShowEmptyQuerySuggestions { get => _showEmptyQuerySuggestions; set => SetProperty(ref _showEmptyQuerySuggestions, value); }
+    public bool ShowQuickPreviewByDefault { get => _showQuickPreviewByDefault; set => SetProperty(ref _showQuickPreviewByDefault, value); }
+    public bool EnableDirectChromeSearch { get => _enableDirectChromeSearch; set => SetProperty(ref _enableDirectChromeSearch, value); }
     public bool EnableClipboardHistory { get => _enableClipboardHistory; set => SetProperty(ref _enableClipboardHistory, value); }
     public bool EnableWindowSwitcher { get => _enableWindowSwitcher; set => SetProperty(ref _enableWindowSwitcher, value); }
     public bool EnableLiveCurrency { get => _enableLiveCurrency; set => SetProperty(ref _enableLiveCurrency, value); }
@@ -544,6 +587,10 @@ public sealed class SettingsViewModel : ObservableObject
             OpenOnActiveMonitor = OpenOnActiveMonitor,
             MaxVisibleResults = MaxVisibleResults,
             IndexUwpApps = IndexUwpApps,
+            IndexBrowserBookmarks = IndexBrowserBookmarks,
+            ShowEmptyQuerySuggestions = ShowEmptyQuerySuggestions,
+            ShowQuickPreviewByDefault = ShowQuickPreviewByDefault,
+            EnableDirectChromeSearch = EnableDirectChromeSearch,
             EnableClipboardHistory = EnableClipboardHistory,
             EnableWindowSwitcher = EnableWindowSwitcher,
             EnableLiveCurrency = EnableLiveCurrency,
@@ -700,6 +747,10 @@ public sealed class SettingsViewModel : ObservableObject
         OpenOnActiveMonitor = s.OpenOnActiveMonitor;
         MaxVisibleResults = s.MaxVisibleResults;
         IndexUwpApps = s.IndexUwpApps;
+        IndexBrowserBookmarks = s.IndexBrowserBookmarks;
+        ShowEmptyQuerySuggestions = s.ShowEmptyQuerySuggestions;
+        ShowQuickPreviewByDefault = s.ShowQuickPreviewByDefault;
+        EnableDirectChromeSearch = s.EnableDirectChromeSearch;
         EnableClipboardHistory = s.EnableClipboardHistory;
         EnableWindowSwitcher = s.EnableWindowSwitcher;
         EnableLiveCurrency = s.EnableLiveCurrency;

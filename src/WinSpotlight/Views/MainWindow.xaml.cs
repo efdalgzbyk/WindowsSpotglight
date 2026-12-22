@@ -28,6 +28,7 @@ public partial class MainWindow : Window
         _viewModel = viewModel;
         DataContext = _viewModel;
         _viewModel.RequestHide += (_, _) => HideSpotlight();
+        _viewModel.RequestLayoutRefresh += (_, _) => ApplyAppearanceUpdate();
     }
 
     public event EventHandler? SpotlightOpened;
@@ -36,6 +37,36 @@ public partial class MainWindow : Window
     public void AllowExit()
     {
         _isExiting = true;
+    }
+
+    public void ApplyAppearanceUpdate()
+    {
+        Rect workArea = GetTargetWorkAreaInDips();
+        _viewModel.UpdateWorkAreaConstraints(workArea.Width, workArea.Height);
+
+        if (IsVisible)
+        {
+            UpdateLayout();
+            PositionInUpperThird(workArea);
+        }
+
+        UpdateCardContentClips();
+        ApplyBackdropAndShape();
+
+        if (_viewModel.EnableAcrylicBlur)
+        {
+            Dispatcher.BeginInvoke(DispatcherPriority.Render, () =>
+            {
+                if (IsVisible && _viewModel.EnableAcrylicBlur)
+                {
+                    IntPtr hwnd = new WindowInteropHelper(this).Handle;
+                    if (hwnd != IntPtr.Zero)
+                    {
+                        ApplyRoundedClipRegion(hwnd);
+                    }
+                }
+            });
+        }
     }
 
     public void ApplyBackdropAndShape()
@@ -76,15 +107,35 @@ public partial class MainWindow : Window
         _isShowing = true;
         try
         {
-            _viewModel.Reset();
-            PositionInUpperThird();
+            Rect workArea = GetTargetWorkAreaInDips();
+            _viewModel.UpdateWorkAreaConstraints(workArea.Width, workArea.Height);
+            _viewModel.Reset(loadHomeSuggestions: true);
+            PositionInUpperThird(workArea);
 
             if (!IsVisible)
             {
                 Show();
             }
 
+            UpdateLayout();
+            PositionInUpperThird(workArea);
+            UpdateCardContentClips();
             ApplyBackdropAndShape();
+
+            if (_viewModel.EnableAcrylicBlur)
+            {
+                Dispatcher.BeginInvoke(DispatcherPriority.Render, () =>
+                {
+                    if (IsVisible && _viewModel.EnableAcrylicBlur)
+                    {
+                        IntPtr renderHwnd = new WindowInteropHelper(this).Handle;
+                        if (renderHwnd != IntPtr.Zero)
+                        {
+                            ApplyRoundedClipRegion(renderHwnd);
+                        }
+                    }
+                });
+            }
 
             IntPtr hwnd = new WindowInteropHelper(this).Handle;
             if (hwnd != IntPtr.Zero)
@@ -111,7 +162,7 @@ public partial class MainWindow : Window
         }
 
         Hide();
-        _viewModel.Reset();
+        _viewModel.Reset(loadHomeSuggestions: false);
         SpotlightClosed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -152,14 +203,20 @@ public partial class MainWindow : Window
         }
     }
 
-    private void PositionInUpperThird()
+    private Rect GetTargetWorkAreaInDips()
     {
-        Rect workArea = _viewModel.Settings.OpenOnActiveMonitor
+        return _viewModel.Settings.OpenOnActiveMonitor
             ? GetActiveMonitorWorkAreaInDips()
             : SystemParameters.WorkArea;
+    }
 
-        double windowWidth = _viewModel.WindowWidth;
-        Left = workArea.Left + ((workArea.Width - windowWidth) / 2.0);
+    private void PositionInUpperThird(Rect workArea)
+    {
+        double windowWidth = ActualWidth > 0 ? ActualWidth : _viewModel.WindowWidth;
+        double centeredLeft = workArea.Left + ((workArea.Width - windowWidth) / 2.0);
+        double maxLeft = Math.Max(workArea.Left, workArea.Right - windowWidth);
+
+        Left = Math.Clamp(centeredLeft, workArea.Left, maxLeft);
         Top = workArea.Top + Math.Max(40.0, workArea.Height * 0.18);
     }
 
@@ -179,24 +236,18 @@ public partial class MainWindow : Window
 
                     if (NativeMethods.GetMonitorInfoW(hMonitor, ref info))
                     {
-                        double scaleX = 1.0;
-                        double scaleY = 1.0;
+                        PresentationSource? source = PresentationSource.FromVisual(this);
+                        if (source?.CompositionTarget is not null)
+                        {
+                            Matrix fromDevice = source.CompositionTarget.TransformFromDevice;
+                            Point topLeft = fromDevice.Transform(new Point(info.rcWork.Left, info.rcWork.Top));
+                            Point bottomRight = fromDevice.Transform(new Point(info.rcWork.Right, info.rcWork.Bottom));
+                            return new Rect(topLeft, bottomRight);
+                        }
 
-                        try
-                        {
-                            if (NativeMethods.GetDpiForMonitor(hMonitor, NativeMethods.MDT_EFFECTIVE_DPI, out uint dpiX, out uint dpiY) == 0 &&
-                                dpiX > 0 && dpiY > 0)
-                            {
-                                scaleX = dpiX / 96.0;
-                                scaleY = dpiY / 96.0;
-                            }
-                        }
-                        catch
-                        {
-                            DpiScale fallbackDpi = VisualTreeHelper.GetDpi(this);
-                            scaleX = fallbackDpi.DpiScaleX;
-                            scaleY = fallbackDpi.DpiScaleY;
-                        }
+                        DpiScale dpi = VisualTreeHelper.GetDpi(this);
+                        double scaleX = dpi.DpiScaleX > 0 ? dpi.DpiScaleX : 1.0;
+                        double scaleY = dpi.DpiScaleY > 0 ? dpi.DpiScaleY : 1.0;
 
                         return new Rect(
                             info.rcWork.Left / scaleX,
@@ -217,14 +268,27 @@ public partial class MainWindow : Window
 
     private void ApplyRoundedClipRegion(IntPtr hwnd)
     {
-        if (ActualWidth <= 0 || ActualHeight <= 0)
+        DpiScale dpi = VisualTreeHelper.GetDpi(this);
+        int pxWidth = 0;
+        int pxHeight = 0;
+
+        if (NativeMethods.GetWindowRect(hwnd, out NativeMethods.RECT rect))
         {
-            return;
+            pxWidth = rect.Right - rect.Left;
+            pxHeight = rect.Bottom - rect.Top;
         }
 
-        DpiScale dpi = VisualTreeHelper.GetDpi(this);
-        int pxWidth = (int)Math.Round(ActualWidth * dpi.DpiScaleX);
-        int pxHeight = (int)Math.Round(ActualHeight * dpi.DpiScaleY);
+        if (pxWidth <= 0 || pxHeight <= 0)
+        {
+            if (ActualWidth <= 0 || ActualHeight <= 0)
+            {
+                return;
+            }
+
+            pxWidth = (int)Math.Round(ActualWidth * dpi.DpiScaleX);
+            pxHeight = (int)Math.Round(ActualHeight * dpi.DpiScaleY);
+        }
+
         int diameterX = (int)Math.Round(_viewModel.Theme.Layout.CornerRadius * 2.0 * dpi.DpiScaleX);
         int diameterY = (int)Math.Round(_viewModel.Theme.Layout.CornerRadius * 2.0 * dpi.DpiScaleY);
 
@@ -235,6 +299,60 @@ public partial class MainWindow : Window
             {
                 NativeMethods.DeleteObject(region);
             }
+        }
+    }
+
+    private void UpdateCardContentClips()
+    {
+        if (_viewModel.IsUnifiedLayout)
+        {
+            ApplyRoundedClip(UnifiedContentHost, _viewModel.InnerCardCornerRadius.TopLeft);
+            if (ResultsCardContentHost is not null)
+            {
+                ResultsCardContentHost.Clip = null;
+            }
+        }
+        else
+        {
+            if (UnifiedContentHost is not null)
+            {
+                UnifiedContentHost.Clip = null;
+            }
+
+            ApplyRoundedClip(ResultsCardContentHost, _viewModel.InnerResultsCornerRadius.TopLeft);
+        }
+    }
+
+    private static void ApplyRoundedClip(FrameworkElement? host, double radius)
+    {
+        if (host is null || host.ActualWidth <= 0 || host.ActualHeight <= 0)
+        {
+            return;
+        }
+
+        double r = Math.Max(0.0, radius);
+        var geometry = new RectangleGeometry(new Rect(0, 0, host.ActualWidth, host.ActualHeight), r, r);
+        geometry.Freeze();
+        host.Clip = geometry;
+    }
+
+    private void ContentHost_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        UpdateCardContentClips();
+    }
+
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+    {
+        base.OnDpiChanged(oldDpi, newDpi);
+
+        if (IsVisible)
+        {
+            Rect workArea = GetTargetWorkAreaInDips();
+            _viewModel.UpdateWorkAreaConstraints(workArea.Width, workArea.Height);
+            UpdateLayout();
+            PositionInUpperThird(workArea);
+            UpdateCardContentClips();
+            ApplyBackdropAndShape();
         }
     }
 
@@ -303,6 +421,23 @@ public partial class MainWindow : Window
                 }
 
                 e.Handled = true;
+                break;
+
+            case Key.Tab when mods == ModifierKeys.None:
+                if (_viewModel.HasResults)
+                {
+                    _viewModel.TogglePreviewPane();
+                    e.Handled = true;
+                }
+
+                break;
+
+            case Key.P when mods == ModifierKeys.Control:
+                if (_viewModel.TogglePinSelected())
+                {
+                    e.Handled = true;
+                }
+
                 break;
 
             case Key.C when mods == ModifierKeys.Control:
