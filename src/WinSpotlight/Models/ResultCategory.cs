@@ -9,5 +9,6 @@ public enum ResultCategory
     Web,
     Clipboard,
     Window,
-    Terminal
+    Terminal,
+    Bookmark
 }

@@ -55,6 +55,7 @@ public sealed class CategoryToBadgeBackgroundConverter : IValueConverter
     private static readonly SolidColorBrush ClipboardBrush = Freeze(Color.FromRgb(0x2E, 0x22, 0x40));
     private static readonly SolidColorBrush WindowBrush = Freeze(Color.FromRgb(0x1A, 0x32, 0x36));
     private static readonly SolidColorBrush TerminalBrush = Freeze(Color.FromRgb(0x21, 0x33, 0x24));
+    private static readonly SolidColorBrush BookmarkBrush = Freeze(Color.FromRgb(0x36, 0x23, 0x32));
 
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
@@ -69,6 +70,7 @@ public sealed class CategoryToBadgeBackgroundConverter : IValueConverter
                 ResultCategory.Clipboard => ClipboardBrush,
                 ResultCategory.Window => WindowBrush,
                 ResultCategory.Terminal => TerminalBrush,
+                ResultCategory.Bookmark => BookmarkBrush,
                 _ => AppBrush
             }
             : AppBrush;
@@ -95,6 +97,7 @@ public sealed class CategoryToBadgeForegroundConverter : IValueConverter
     private static readonly SolidColorBrush ClipboardBrush = Freeze(Color.FromRgb(0xC0, 0x84, 0xFC));
     private static readonly SolidColorBrush WindowBrush = Freeze(Color.FromRgb(0x2D, 0xD4, 0xBF));
     private static readonly SolidColorBrush TerminalBrush = Freeze(Color.FromRgb(0x4A, 0xDE, 0x80));
+    private static readonly SolidColorBrush BookmarkBrush = Freeze(Color.FromRgb(0xF4, 0x72, 0xB6));
 
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
@@ -109,6 +112,7 @@ public sealed class CategoryToBadgeForegroundConverter : IValueConverter
                 ResultCategory.Clipboard => ClipboardBrush,
                 ResultCategory.Window => WindowBrush,
                 ResultCategory.Terminal => TerminalBrush,
+                ResultCategory.Bookmark => BookmarkBrush,
                 _ => AppBrush
             }
             : AppBrush;

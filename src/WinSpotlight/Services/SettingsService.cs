@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using System.Text.Json;
-using Microsoft.Win32;
 using WinSpotlight.Models;
 
 namespace WinSpotlight.Services;
@@ -11,9 +10,6 @@ namespace WinSpotlight.Services;
 /// </summary>
 public sealed class SettingsService
 {
-    private const string StartupRegistryPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string StartupValueName = "WinSpotlight";
-
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -22,15 +18,28 @@ public sealed class SettingsService
     };
 
     private readonly string _settingsPath;
+    private readonly bool _syncOsStartup;
 
     public SettingsService()
+        : this(GetDefaultSettingsPath(), syncOsStartup: true)
     {
-        string dir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "WinSpotlight");
+    }
 
-        _settingsPath = Path.Combine(dir, "settings.json");
-        Current = Load();
+    public SettingsService(string settingsPath, bool syncOsStartup = true)
+    {
+        _settingsPath = settingsPath;
+        _syncOsStartup = syncOsStartup;
+        Current = LoadAndMigrate(out bool needsSave);
+
+        if (needsSave)
+        {
+            Save(Current);
+        }
+
+        if (_syncOsStartup)
+        {
+            StartupService.Apply(Current.StartWithWindows, userInitiated: false);
+        }
     }
 
     public AppSettings Current { get; private set; }
@@ -39,15 +48,38 @@ public sealed class SettingsService
 
     public void Update(AppSettings updated)
     {
+        updated.SettingsVersion = AppSettings.CurrentSettingsVersion;
         Sanitize(updated);
         Current = updated.Clone();
         Save(Current);
-        ApplyStartupSetting(Current.StartWithWindows);
+
+        if (_syncOsStartup)
+        {
+            StartupService.Apply(Current.StartWithWindows, userInitiated: true);
+        }
+
         SettingsChanged?.Invoke(this, Current);
     }
 
-    private AppSettings Load()
+    public void SetStartWithWindows(bool enabled)
     {
+        AppSettings updated = Current.Clone();
+        updated.StartWithWindows = enabled;
+        Update(updated);
+    }
+
+    private static string GetDefaultSettingsPath()
+    {
+        string dir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "WinSpotlight");
+
+        return Path.Combine(dir, "settings.json");
+    }
+
+    private AppSettings LoadAndMigrate(out bool needsSave)
+    {
+        needsSave = false;
         try
         {
             if (File.Exists(_settingsPath))
@@ -56,6 +88,13 @@ public sealed class SettingsService
                 AppSettings? loaded = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions);
                 if (loaded is not null)
                 {
+                    if (loaded.SettingsVersion < AppSettings.CurrentSettingsVersion)
+                    {
+                        loaded.StartWithWindows = true;
+                        loaded.SettingsVersion = AppSettings.CurrentSettingsVersion;
+                        needsSave = true;
+                    }
+
                     Sanitize(loaded);
                     return loaded;
                 }
@@ -66,8 +105,13 @@ public sealed class SettingsService
             // Fall back to clean defaults
         }
 
-        var defaults = new AppSettings();
+        var defaults = new AppSettings
+        {
+            SettingsVersion = AppSettings.CurrentSettingsVersion,
+            StartWithWindows = true
+        };
         Sanitize(defaults);
+        needsSave = true;
         return defaults;
     }
 
@@ -105,34 +149,5 @@ public sealed class SettingsService
         settings.ActiveTheme ??= BuiltInThemes.CreateMacOsMidnightGlass();
         settings.ActiveTheme.Sanitize();
         settings.ActiveThemeId = settings.ActiveTheme.Id;
-    }
-
-    private static void ApplyStartupSetting(bool enable)
-    {
-        try
-        {
-            using RegistryKey? key = Registry.CurrentUser.OpenSubKey(StartupRegistryPath, writable: true);
-            if (key is null)
-            {
-                return;
-            }
-
-            if (enable)
-            {
-                string? exePath = Environment.ProcessPath;
-                if (!string.IsNullOrWhiteSpace(exePath) && File.Exists(exePath))
-                {
-                    key.SetValue(StartupValueName, $"\"{exePath}\"");
-                }
-            }
-            else
-            {
-                key.DeleteValue(StartupValueName, throwOnMissingValue: false);
-            }
-        }
-        catch
-        {
-            // Ignore restricted registry
-        }
     }
 }

@@ -28,6 +28,8 @@ public partial class App : Application
     private IconExtractorService? _iconExtractor;
     private AppIndexerService? _appIndexer;
     private FileIndexerService? _fileIndexer;
+    private BookmarkIndexerService? _bookmarkIndexer;
+    private PinnedItemsService? _pinnedItems;
     private ClipboardHistoryService? _clipboardHistory;
     private WindowSwitcherService? _windowSwitcher;
     private CurrencyService? _currencyService;
@@ -42,13 +44,14 @@ public partial class App : Application
         base.OnStartup(e);
 
         string? startupArg = e.Args.Length > 0 ? e.Args[0] : null;
+        bool isAutoStart = e.Args.Any(a => a.Equals(StartupService.StartupArgument, StringComparison.OrdinalIgnoreCase));
         bool isUninstallRequest = string.Equals(startupArg, UninstallerService.UninstallArg, StringComparison.OrdinalIgnoreCase);
 
         _instanceMutex = new Mutex(initiallyOwned: true, name: SingleInstanceMutexName, out bool createdNew);
         if (!createdNew)
         {
             // Forward --uninstall, winspotlight:// URI, or .wstheme file path to the running primary instance
-            if (!string.IsNullOrWhiteSpace(startupArg))
+            if (!string.IsNullOrWhiteSpace(startupArg) && !isAutoStart)
             {
                 ProtocolHandlerService.TryForwardToRunningInstance(startupArg);
             }
@@ -86,6 +89,9 @@ public partial class App : Application
 
         _appIndexer = new AppIndexerService(_iconExtractor, _settingsService);
         _fileIndexer = new FileIndexerService(_settingsService);
+        _bookmarkIndexer = new BookmarkIndexerService(_settingsService);
+        _pinnedItems = new PinnedItemsService();
+        var quickPreview = new QuickPreviewService();
         var calculator = new CalculatorService(_currencyService);
         var systemCommands = new SystemCommandService(OpenSettingsWindow, StartUninstallFlow);
         var webSearch = new WebSearchService(_settingsService);
@@ -93,6 +99,8 @@ public partial class App : Application
         var orchestrator = new SearchOrchestratorService(
             _appIndexer,
             _fileIndexer,
+            _bookmarkIndexer,
+            _pinnedItems,
             calculator,
             systemCommands,
             webSearch,
@@ -103,7 +111,7 @@ public partial class App : Application
             _iconExtractor,
             _settingsService);
 
-        _mainViewModel = new MainViewModel(orchestrator, _iconExtractor, _settingsService, _themeImageLoader);
+        _mainViewModel = new MainViewModel(orchestrator, _iconExtractor, quickPreview, _settingsService, _themeImageLoader);
         _mainViewModel.RequestOpenSettings += (_, _) => OpenSettingsWindow();
 
         _mainWindow = new MainWindow(_mainViewModel);
@@ -120,17 +128,27 @@ public partial class App : Application
         _hotkeyService.HotkeyPressed += (_, _) => _mainWindow.ToggleSpotlight();
         bool registered = RegisterConfiguredHotkey(_settingsService.Current);
 
-        _trayIconService = new TrayIconService(_settingsService.Current.HotkeyDisplay);
+        _trayIconService = new TrayIconService(
+            _settingsService.Current.HotkeyDisplay,
+            _settingsService.Current.StartWithWindows);
         _trayIconService.OpenRequested += (_, _) => _mainWindow.ShowSpotlight();
         _trayIconService.SettingsRequested += (_, _) => OpenSettingsWindow();
+        _trayIconService.StartWithWindowsToggled += (_, enabled) => ToggleStartWithWindowsFromTray(enabled);
         _trayIconService.ReindexRequested += (_, _) => _ = ReindexAllAsync(showNotification: true);
         _trayIconService.ExitRequested += (_, _) => ExitApplication();
 
         if (!registered)
         {
-            _trayIconService.ShowBalloonTip(
-                "WinSpotlight",
-                $"{_settingsService.Current.HotkeyDisplay} is in use by another app. Open Settings from the tray icon to choose another shortcut.");
+            if (isAutoStart)
+            {
+                _ = RetryHotkeyRegistrationOnBootAsync(_lifecycleCts.Token);
+            }
+            else
+            {
+                _trayIconService.ShowBalloonTip(
+                    "WinSpotlight",
+                    $"{_settingsService.Current.HotkeyDisplay} is in use by another app. Open Settings from the tray icon to choose another shortcut.");
+            }
         }
 
         // 4. Start Named Pipe IPC server for winspotlight:// installs & --uninstall requests
@@ -147,10 +165,55 @@ public partial class App : Application
         _ = _currencyService.RefreshRatesAsync(_lifecycleCts.Token);
 
         // 6. Process cold-start winspotlight:// URI or double-clicked .wstheme file
-        if (!string.IsNullOrWhiteSpace(startupArg))
+        if (!string.IsNullOrWhiteSpace(startupArg) && !isAutoStart)
         {
             Dispatcher.BeginInvoke(() => HandleIncomingPayload(startupArg));
         }
+    }
+
+    private async Task RetryHotkeyRegistrationOnBootAsync(CancellationToken cancellationToken)
+    {
+        int[] delaysMs = [2_000, 4_000];
+        foreach (int delayMs in delaysMs)
+        {
+            try
+            {
+                await Task.Delay(delayMs, cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+
+            bool ok = await Dispatcher.InvokeAsync(() =>
+                _settingsService is not null && RegisterConfiguredHotkey(_settingsService.Current));
+
+            if (ok)
+            {
+                return;
+            }
+        }
+
+        await Dispatcher.InvokeAsync(() =>
+        {
+            if (_settingsService is not null)
+            {
+                _trayIconService?.ShowBalloonTip(
+                    "WinSpotlight",
+                    $"{_settingsService.Current.HotkeyDisplay} is in use by another app. Open Settings from the tray icon to choose another shortcut.");
+            }
+        });
+    }
+
+    private void ToggleStartWithWindowsFromTray(bool enabled)
+    {
+        if (_settingsService is null)
+        {
+            return;
+        }
+
+        _settingsService.SetStartWithWindows(enabled);
+        _trayIconService?.UpdateStartWithWindows(_settingsService.Current.StartWithWindows);
     }
 
     private void RunStandaloneUninstallAndExit()
@@ -263,7 +326,7 @@ public partial class App : Application
     private void OpenSettingsWindow()
     {
         if (_settingsService is null || _themeManager is null || _themeImageLoader is null ||
-            _clipboardHistory is null || _memoryOptimizer is null)
+            _clipboardHistory is null || _pinnedItems is null || _memoryOptimizer is null)
         {
             return;
         }
@@ -279,6 +342,7 @@ public partial class App : Application
             _themeManager,
             _themeImageLoader,
             _clipboardHistory,
+            _pinnedItems,
             _memoryOptimizer,
             () => _ = ReindexAllAsync(showNotification: true),
             StartUninstallFlow);
@@ -303,6 +367,7 @@ public partial class App : Application
 
         AppSettings previous = _settingsService.Current;
         bool needReindex = previous.IndexUwpApps != updated.IndexUwpApps ||
+                           previous.IndexBrowserBookmarks != updated.IndexBrowserBookmarks ||
                            !previous.CustomFolders.SequenceEqual(updated.CustomFolders, StringComparer.OrdinalIgnoreCase);
         bool hotkeyChanged = previous.HotkeyModifiers != updated.HotkeyModifiers ||
                              previous.HotkeyVirtualKey != updated.HotkeyVirtualKey;
@@ -311,8 +376,9 @@ public partial class App : Application
         ThemeService.ApplyToResources(Resources, updated.ActiveTheme);
         _ = _themeImageLoader?.LoadActiveImageAsync(updated.ActiveTheme.Surface.BackgroundImage);
         _mainViewModel?.NotifyAppearancePropertiesChanged();
-        _mainWindow?.ApplyBackdropAndShape();
+        _mainWindow?.ApplyAppearanceUpdate();
         _trayIconService?.UpdateHotkeyLabel(updated.HotkeyDisplay);
+        _trayIconService?.UpdateStartWithWindows(updated.StartWithWindows);
 
         if (hotkeyChanged)
         {
@@ -333,7 +399,7 @@ public partial class App : Application
 
     private async Task ReindexAllAsync(bool showNotification)
     {
-        if (_appIndexer is null || _fileIndexer is null || _lifecycleCts is null)
+        if (_appIndexer is null || _fileIndexer is null || _bookmarkIndexer is null || _lifecycleCts is null)
         {
             return;
         }
@@ -343,7 +409,8 @@ public partial class App : Application
         {
             await Task.WhenAll(
                 _appIndexer.IndexAsync(token),
-                _fileIndexer.StartAsync(token));
+                _fileIndexer.StartAsync(token),
+                _bookmarkIndexer.IndexAsync(token));
 
             await Dispatcher.InvokeAsync(() => _mainViewModel?.RefreshCurrentQuery());
 
@@ -354,7 +421,7 @@ public partial class App : Application
             {
                 _trayIconService?.ShowBalloonTip(
                     "WinSpotlight",
-                    $"Indexed {_appIndexer.IndexedCount} apps and {_fileIndexer.IndexedCount:N0} files.");
+                    $"Indexed {_appIndexer.IndexedCount} apps, {_fileIndexer.IndexedCount:N0} files, and {_bookmarkIndexer.IndexedCount:N0} bookmarks.");
             }
         }
         catch (OperationCanceledException)

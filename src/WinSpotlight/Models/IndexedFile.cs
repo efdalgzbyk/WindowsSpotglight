@@ -1,3 +1,5 @@
+using System.IO;
+
 namespace WinSpotlight.Models;
 
 /// <summary>
@@ -8,4 +10,7 @@ public sealed record IndexedFile(
     string Name,
     string DirectoryName,
     bool IsDirectory,
-    ulong CharMask);
+    ulong CharMask)
+{
+    public string Extension => IsDirectory ? string.Empty : Path.GetExtension(Name);
+}

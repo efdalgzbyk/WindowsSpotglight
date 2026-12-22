@@ -8,6 +8,7 @@ public sealed class SearchResultItem : ObservableObject
 {
     private ImageSource? _icon;
     private bool _isArmedForConfirmation;
+    private bool _isPinned;
 
     public required string Id { get; init; }
     public required string Title { get; init; }
@@ -24,6 +25,7 @@ public sealed class SearchResultItem : ObservableObject
         ResultCategory.Clipboard => "Clipboard",
         ResultCategory.Window => "Window",
         ResultCategory.Terminal => "Terminal",
+        ResultCategory.Bookmark => "Bookmark",
         _ => string.Empty
     };
 
@@ -46,6 +48,7 @@ public sealed class SearchResultItem : ObservableObject
                 ResultCategory.Clipboard => "Copy",
                 ResultCategory.Window => "Focus",
                 ResultCategory.Terminal => "Run",
+                ResultCategory.Bookmark => "Open",
                 _ => "Open"
             };
         }
@@ -87,6 +90,7 @@ public sealed class SearchResultItem : ObservableObject
         ResultCategory.Clipboard => Payload ?? Title,
         ResultCategory.Web => Payload ?? Title,
         ResultCategory.Terminal => Payload ?? Title,
+        ResultCategory.Bookmark => Payload ?? Title,
         _ => FilePath ?? Payload ?? Title
     };
 
@@ -114,6 +118,22 @@ public sealed class SearchResultItem : ObservableObject
     /// Ranking score computed by fuzzy matcher and usage frequency.
     /// </summary>
     public double Score { get; init; }
+
+    /// <summary>
+    /// Optional secondary detail shown in Quick Look (e.g., bookmark browser & folder path, or matched content line).
+    /// </summary>
+    public string? DetailInfo { get; init; }
+
+    /// <summary>
+    /// Indicates whether the item can be pinned to Quick Access via Ctrl+P.
+    /// </summary>
+    public bool CanPin => Category is ResultCategory.App or ResultCategory.File or ResultCategory.Bookmark or ResultCategory.Command;
+
+    public bool IsPinned
+    {
+        get => _isPinned;
+        set => SetProperty(ref _isPinned, value);
+    }
 
     /// <summary>
     /// Indicates whether Ctrl+Enter can reveal this item in Windows File Explorer.

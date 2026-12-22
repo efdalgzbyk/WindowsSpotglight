@@ -14,18 +14,20 @@ public sealed class TrayIconService : IDisposable
     private readonly Forms.NotifyIcon _notifyIcon;
     private readonly Forms.ContextMenuStrip _contextMenu;
     private readonly Forms.ToolStripMenuItem _openItem;
+    private readonly Forms.ToolStripMenuItem _startWithWindowsItem;
     private readonly Icon _trayIcon;
     private bool _disposed;
 
     public event EventHandler? OpenRequested;
     public event EventHandler? SettingsRequested;
+    public event EventHandler<bool>? StartWithWindowsToggled;
     public event EventHandler? ReindexRequested;
     public event EventHandler? ExitRequested;
 
-    public TrayIconService(string hotkeyDisplay = "Alt + Space")
+    public TrayIconService(string hotkeyDisplay = "Alt + Space", bool startWithWindows = true)
     {
         _trayIcon = LoadAppIcon();
-        (_contextMenu, _openItem) = BuildContextMenu(hotkeyDisplay);
+        (_contextMenu, _openItem, _startWithWindowsItem) = BuildContextMenu(hotkeyDisplay, startWithWindows);
 
         _notifyIcon = new Forms.NotifyIcon
         {
@@ -63,6 +65,16 @@ public sealed class TrayIconService : IDisposable
         _notifyIcon.Text = $"WinSpotlight ({hotkeyDisplay})";
     }
 
+    public void UpdateStartWithWindows(bool enabled)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _startWithWindowsItem.Checked = enabled;
+    }
+
     public void ShowBalloonTip(string title, string message)
     {
         if (_disposed)
@@ -73,11 +85,12 @@ public sealed class TrayIconService : IDisposable
         _notifyIcon.ShowBalloonTip(2000, title, message, Forms.ToolTipIcon.Info);
     }
 
-    private (Forms.ContextMenuStrip Menu, Forms.ToolStripMenuItem OpenItem) BuildContextMenu(string hotkeyDisplay)
+    private (Forms.ContextMenuStrip Menu, Forms.ToolStripMenuItem OpenItem, Forms.ToolStripMenuItem StartupItem) BuildContextMenu(string hotkeyDisplay, bool startWithWindows)
     {
         var menu = new Forms.ContextMenuStrip
         {
             ShowImageMargin = false,
+            ShowCheckMargin = true,
             Renderer = new DarkMenuRenderer(),
             BackColor = Color.FromArgb(30, 30, 34),
             ForeColor = Color.FromArgb(244, 244, 246),
@@ -97,6 +110,18 @@ public sealed class TrayIconService : IDisposable
         };
         settingsItem.Click += (_, _) => SettingsRequested?.Invoke(this, EventArgs.Empty);
 
+        var startupItem = new Forms.ToolStripMenuItem("Start with Windows")
+        {
+            Checked = startWithWindows,
+            ForeColor = Color.FromArgb(244, 244, 246)
+        };
+        startupItem.Click += (_, _) =>
+        {
+            bool nextState = !startupItem.Checked;
+            startupItem.Checked = nextState;
+            StartWithWindowsToggled?.Invoke(this, nextState);
+        };
+
         var reindexItem = new Forms.ToolStripMenuItem("Re-index Apps")
         {
             ForeColor = Color.FromArgb(244, 244, 246)
@@ -113,11 +138,12 @@ public sealed class TrayIconService : IDisposable
 
         menu.Items.Add(openItem);
         menu.Items.Add(settingsItem);
+        menu.Items.Add(startupItem);
         menu.Items.Add(reindexItem);
         menu.Items.Add(separator);
         menu.Items.Add(exitItem);
 
-        return (menu, openItem);
+        return (menu, openItem, startupItem);
     }
 
     private static Icon LoadAppIcon()
@@ -193,6 +219,26 @@ public sealed class TrayIconService : IDisposable
             int y = e.Item.Height / 2;
             using var pen = new Pen(Color.FromArgb(51, 51, 58));
             e.Graphics.DrawLine(pen, 8, y, e.Item.Width - 8, y);
+        }
+
+        protected override void OnRenderItemCheck(Forms.ToolStripItemImageRenderEventArgs e)
+        {
+            e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            Rectangle r = e.ImageRectangle;
+            using var pen = new Pen(Color.FromArgb(129, 140, 248), 2.0f)
+            {
+                StartCap = System.Drawing.Drawing2D.LineCap.Round,
+                EndCap = System.Drawing.Drawing2D.LineCap.Round,
+                LineJoin = System.Drawing.Drawing2D.LineJoin.Round
+            };
+
+            System.Drawing.Point[] checkPoints =
+            [
+                new System.Drawing.Point(r.Left + 3, r.Top + (r.Height / 2)),
+                new System.Drawing.Point(r.Left + (r.Width / 2) - 1, r.Bottom - 4),
+                new System.Drawing.Point(r.Right - 3, r.Top + 4)
+            ];
+            e.Graphics.DrawLines(pen, checkPoints);
         }
     }
 

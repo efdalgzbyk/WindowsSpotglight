@@ -24,13 +24,46 @@ public sealed class UsageTrackerService
     private readonly SemaphoreSlim _writeLock = new(1, 1);
 
     public UsageTrackerService()
+        : this(GetDefaultStoragePath())
+    {
+    }
+
+    public UsageTrackerService(string storagePath)
+    {
+        _storagePath = storagePath;
+        Load();
+    }
+
+    private static string GetDefaultStoragePath()
     {
         string appDataDir = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "WinSpotlight");
 
-        _storagePath = Path.Combine(appDataDir, "usage.json");
-        Load();
+        return Path.Combine(appDataDir, "usage.json");
+    }
+
+    public List<string> GetTopUsedIds(int maxCount)
+    {
+        var ranked = new List<(string Id, double Score)>(_usage.Count);
+        foreach (KeyValuePair<string, UsageEntry> kvp in _usage)
+        {
+            if (kvp.Value.Count > 0)
+            {
+                ranked.Add((kvp.Key, GetFrequencyBoost(kvp.Key)));
+            }
+        }
+
+        ranked.Sort((a, b) => b.Score.CompareTo(a.Score));
+
+        int take = Math.Min(maxCount, ranked.Count);
+        var result = new List<string>(take);
+        for (int i = 0; i < take; i++)
+        {
+            result.Add(ranked[i].Id);
+        }
+
+        return result;
     }
 
     public int GetLaunchCount(string id)

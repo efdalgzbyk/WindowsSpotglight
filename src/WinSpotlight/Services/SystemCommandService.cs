@@ -148,6 +148,19 @@ public sealed class SystemCommandService
         return results.OrderByDescending(r => r.Score).ToList();
     }
 
+    public SearchResultItem? TryGetById(string id)
+    {
+        foreach (SystemCommandDefinition cmd in _commands)
+        {
+            if (string.Equals($"cmd:{cmd.Trigger}", id, StringComparison.OrdinalIgnoreCase))
+            {
+                return ToResult(cmd, 800.0, null);
+            }
+        }
+
+        return null;
+    }
+
     private static SearchResultItem ToResult(SystemCommandDefinition cmd, double score, int[]? matchIndices)
     {
         return new SearchResultItem

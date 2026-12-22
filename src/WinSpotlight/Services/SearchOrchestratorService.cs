@@ -3,14 +3,18 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using WinSpotlight.Helpers;
 using WinSpotlight.Models;
 
 namespace WinSpotlight.Services;
 
 /// <summary>
-/// High-throughput search orchestrator using 64-bit CharMask bitwise pre-filtering and fixed Top-K selection.
-/// Highlight indices and SearchResultItem objects are materialized ONLY for the final winning items.
+/// High-throughput search orchestrator using 64-bit CharMask bitwise pre-filtering and fixed Top-K selection,
+/// supporting apps, files, structured/content file filters, browser bookmarks, direct Chrome search,
+/// pinned Quick Access home suggestions, calculator/currency, clipboard, windows, and terminal commands.
 /// </summary>
 public sealed class SearchOrchestratorService
 {
@@ -23,8 +27,13 @@ public sealed class SearchOrchestratorService
     private const string GenericFileGlyph =
         "M6,2 H14 L20,8 V20 A2,2 0 0,1 18,22 H6 A2,2 0 0,1 4,20 V4 A2,2 0 0,1 6,2 Z M13,3.5 V9 H18.5 L13,3.5 Z";
 
+    private const long MaxContentScanFileBytes = 512 * 1024;
+    private const int MaxContentScanFiles = 450;
+
     private readonly AppIndexerService _appIndexer;
     private readonly FileIndexerService _fileIndexer;
+    private readonly BookmarkIndexerService _bookmarkIndexer;
+    private readonly PinnedItemsService _pinnedItems;
     private readonly CalculatorService _calculator;
     private readonly SystemCommandService _systemCommands;
     private readonly WebSearchService _webSearch;
@@ -38,6 +47,8 @@ public sealed class SearchOrchestratorService
     public SearchOrchestratorService(
         AppIndexerService appIndexer,
         FileIndexerService fileIndexer,
+        BookmarkIndexerService bookmarkIndexer,
+        PinnedItemsService pinnedItems,
         CalculatorService calculator,
         SystemCommandService systemCommands,
         WebSearchService webSearch,
@@ -50,6 +61,8 @@ public sealed class SearchOrchestratorService
     {
         _appIndexer = appIndexer;
         _fileIndexer = fileIndexer;
+        _bookmarkIndexer = bookmarkIndexer;
+        _pinnedItems = pinnedItems;
         _calculator = calculator;
         _systemCommands = systemCommands;
         _webSearch = webSearch;
@@ -61,11 +74,77 @@ public sealed class SearchOrchestratorService
         _settingsService = settingsService;
     }
 
+    public bool TogglePin(SearchResultItem item) => _pinnedItems.TogglePin(item);
+
+    public bool IsPinned(string id) => _pinnedItems.IsPinned(id);
+
+    public bool TryParseContentSearch(string query, out FileQueryFilter filter)
+    {
+        filter = FileQueryFilter.Parse(query);
+        return filter.HasContentFilter;
+    }
+
+    public List<SearchResultItem> GetHomeSuggestions()
+    {
+        if (!_settingsService.Current.ShowEmptyQuerySuggestions)
+        {
+            return [];
+        }
+
+        int maxSuggestions = Math.Min(6, Math.Clamp(_settingsService.Current.MaxVisibleResults, 4, 12));
+        var results = new List<SearchResultItem>(maxSuggestions);
+        var seenIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        double rank = 2_000.0;
+        foreach (PinnedEntry pinned in _pinnedItems.GetPinnedSnapshot())
+        {
+            if (results.Count >= maxSuggestions)
+            {
+                break;
+            }
+
+            SearchResultItem? resolved = ResolveById(pinned.Id, rank, isPinned: true)
+                ?? ReconstructPinnedFallback(pinned, rank);
+
+            if (resolved is not null && seenIds.Add(resolved.Id))
+            {
+                results.Add(resolved);
+                rank -= 10.0;
+            }
+        }
+
+        if (results.Count < maxSuggestions)
+        {
+            double freqRank = 1_000.0;
+            foreach (string id in _usageTracker.GetTopUsedIds(maxSuggestions * 2))
+            {
+                if (results.Count >= maxSuggestions)
+                {
+                    break;
+                }
+
+                if (seenIds.Contains(id))
+                {
+                    continue;
+                }
+
+                SearchResultItem? resolved = ResolveById(id, freqRank, isPinned: false);
+                if (resolved is not null && seenIds.Add(resolved.Id))
+                {
+                    results.Add(resolved);
+                    freqRank -= 10.0;
+                }
+            }
+        }
+
+        return results;
+    }
+
     public List<SearchResultItem> Search(string query)
     {
         if (string.IsNullOrWhiteSpace(query))
         {
-            return [];
+            return GetHomeSuggestions();
         }
 
         int maxResults = Math.Clamp(_settingsService.Current.MaxVisibleResults, 4, 12);
@@ -90,6 +169,11 @@ public sealed class SearchOrchestratorService
         if (trimmed.StartsWith('/'))
         {
             List<SearchResultItem> commands = _systemCommands.Match(trimmed);
+            foreach (SearchResultItem cmd in commands)
+            {
+                cmd.IsPinned = _pinnedItems.IsPinned(cmd.Id);
+            }
+
             if (trimmed == "/" && _settingsService.Current.EnableClipboardHistory)
             {
                 commands.Insert(1, new SearchResultItem
@@ -116,7 +200,53 @@ public sealed class SearchOrchestratorService
             return _windowSwitcher.Search(winQuery, listAllIfEmpty: true).Take(maxResults).ToList();
         }
 
-        // 5. Explicit Web Search Prefixes (g, yt, gh, wiki, tr, or user-defined)
+        // 5. Dedicated Browser Bookmarks Prefix ('bm' or 'bm <query>')
+        if ((trimmed.Equals("bm", StringComparison.OrdinalIgnoreCase) ||
+             trimmed.StartsWith("bm ", StringComparison.OrdinalIgnoreCase)) &&
+            _settingsService.Current.IndexBrowserBookmarks)
+        {
+            string bmQuery = trimmed.Length > 2 ? trimmed[2..].Trim() : string.Empty;
+            List<SearchResultItem> bmResults = _bookmarkIndexer
+                .Search(bmQuery, listAllIfEmpty: true, _usageTracker.GetFrequencyBoost, _pinnedItems.IsPinned)
+                .Take(maxResults)
+                .ToList();
+
+            if (bmResults.Count == 0)
+            {
+                bmResults.Add(new SearchResultItem
+                {
+                    Id = "bm:empty",
+                    Title = string.IsNullOrEmpty(bmQuery) ? "No browser bookmarks found" : $"No bookmarks matching '{bmQuery}'",
+                    Subtitle = "Chrome, Edge, Brave, Vivaldi, and Opera bookmarks are indexed automatically",
+                    Category = ResultCategory.Bookmark,
+                    GlyphPathData = BookmarkIndexerService.BookmarkGlyph,
+                    Score = 100.0
+                });
+            }
+
+            return bmResults;
+        }
+
+        // 6. Structured File Filters (ext:, folder:, in:, type:, content:)
+        FileQueryFilter fileFilter = FileQueryFilter.Parse(trimmed);
+        if (fileFilter.HasAnyFilter)
+        {
+            if (fileFilter.HasContentFilter)
+            {
+                return [];
+            }
+
+            return SearchFilesWithFilter(fileFilter, maxResults);
+        }
+
+        // 7. Direct Google Chrome Prefix ('chrome <query>' exclusive, 'c <query>' prioritized)
+        SearchResultItem? chromePrefix = _webSearch.TryMatchChromePrefix(trimmed, out bool isExclusiveChrome);
+        if (chromePrefix is not null && isExclusiveChrome)
+        {
+            return [chromePrefix];
+        }
+
+        // 8. Explicit Web Search Prefixes (g, yt, gh, wiki, tr, or user-defined)
         SearchResultItem? webPrefix = _webSearch.TryMatchPrefix(trimmed);
         if (webPrefix is not null)
         {
@@ -126,31 +256,46 @@ public sealed class SearchOrchestratorService
         ReadOnlySpan<char> qSpan = trimmed.AsSpan();
         ulong queryMask = FuzzyMatcher.ComputeCharMask(qSpan);
 
-        var candidates = new List<SearchResultItem>(maxResults * 2 + 4);
+        var candidates = new List<SearchResultItem>(maxResults * 2 + 6);
+        if (chromePrefix is not null)
+        {
+            candidates.Add(chromePrefix);
+        }
 
-        // 6. Instant Calculator, Unit Converter & Live Currency Converter
+        // 9. Instant Calculator, Unit Converter & Live Currency Converter
         SearchResultItem? calcResult = _calculator.TryEvaluate(trimmed);
         if (calcResult is not null)
         {
             candidates.Add(calcResult);
         }
 
-        // 7. Installed Applications (Top-K with CharMask pre-filter + frequency boost)
+        // 10. Installed Applications (Top-K with CharMask pre-filter + frequency boost)
         SearchAppsTopK(trimmed, qSpan, queryMask, maxResults, candidates);
 
-        // 8. Matching Open Windows (when query >= 2 chars)
+        // 11. Matching Open Windows (when query >= 2 chars)
         if (trimmed.Length >= 2 && _settingsService.Current.EnableWindowSwitcher)
         {
             candidates.AddRange(_windowSwitcher.Search(trimmed, listAllIfEmpty: false).Take(3));
         }
 
-        // 9. Local Files & Folders (Top-K with O(1) CharMask rejection — zero LINQ sort over 25k files)
+        // 12. Browser Bookmarks (when query >= 2 chars)
+        if (trimmed.Length >= 2 && _settingsService.Current.IndexBrowserBookmarks)
+        {
+            candidates.AddRange(_bookmarkIndexer
+                .Search(trimmed, listAllIfEmpty: false, _usageTracker.GetFrequencyBoost, _pinnedItems.IsPinned)
+                .Take(4));
+        }
+
+        // 13. Local Files & Folders (Top-K with O(1) CharMask rejection)
         SearchFilesTopK(trimmed, qSpan, queryMask, maxResults, candidates);
 
-        // 10. Fallback Google Search when no local matches exist
+        // 14. Fallback or Always-Available Direct Chrome Search Option
+        bool directChromeEnabled = _settingsService.Current.EnableDirectChromeSearch;
         if (candidates.Count == 0)
         {
-            candidates.Add(_webSearch.CreateGoogleFallback(trimmed));
+            candidates.Add(directChromeEnabled
+                ? _webSearch.CreateChromeSearchResult(trimmed, score: 100.0, isFallback: true)
+                : _webSearch.CreateGoogleFallback(trimmed));
             return candidates;
         }
 
@@ -165,12 +310,103 @@ public sealed class SearchOrchestratorService
             candidates.RemoveRange(maxResults, candidates.Count - maxResults);
         }
 
+        if (directChromeEnabled &&
+            trimmed.Length >= 2 &&
+            chromePrefix is null &&
+            !candidates.Any(r => r.Category == ResultCategory.Web))
+        {
+            if (candidates.Count >= maxResults)
+            {
+                candidates.RemoveAt(candidates.Count - 1);
+            }
+
+            candidates.Add(_webSearch.CreateChromeSearchResult(trimmed, score: -100.0, isFallback: false));
+        }
+
         return candidates;
+    }
+
+    public Task<List<SearchResultItem>> SearchFilesByContentAsync(FileQueryFilter filter, CancellationToken cancellationToken)
+    {
+        int maxResults = Math.Clamp(_settingsService.Current.MaxVisibleResults, 4, 12);
+        return Task.Run(() =>
+        {
+            var matched = new List<SearchResultItem>(maxResults);
+            int scannedFiles = 0;
+
+            foreach (IndexedFile file in _fileIndexer.GetFilesSnapshot())
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                if (file.IsDirectory || !QuickPreviewService.IsTextFileExtension(file.Extension))
+                {
+                    continue;
+                }
+
+                if (!filter.MatchesMetadata(file))
+                {
+                    continue;
+                }
+
+                int[]? nameIndices = null;
+                double nameBonus = 0;
+                if (!string.IsNullOrWhiteSpace(filter.RemainingQuery))
+                {
+                    if (!FuzzyMatcher.TryMatch(filter.RemainingQuery, file.Name, out nameBonus, out nameIndices))
+                    {
+                        continue;
+                    }
+                }
+
+                scannedFiles++;
+                if (scannedFiles > MaxContentScanFiles)
+                {
+                    break;
+                }
+
+                if (TryFindContentMatch(file.FullPath, filter.ContentTerms, cancellationToken, out string? matchedSnippet))
+                {
+                    string id = $"file:{file.FullPath}";
+                    bool pinned = _pinnedItems.IsPinned(id);
+                    double score = 500.0 + nameBonus + _usageTracker.GetFrequencyBoost(id) + (pinned ? 40.0 : 0);
+
+                    _iconExtractor.TryGetCachedIcon(file.FullPath, isDirectory: false, out System.Windows.Media.ImageSource? cachedIcon);
+                    matched.Add(new SearchResultItem
+                    {
+                        Id = id,
+                        Title = file.Name,
+                        Subtitle = $"{CompactPath(file.DirectoryName)}  ·  {matchedSnippet}",
+                        DetailInfo = matchedSnippet,
+                        Category = ResultCategory.File,
+                        FilePath = file.FullPath,
+                        IconPath = file.FullPath,
+                        IsDirectory = false,
+                        GlyphPathData = GenericFileGlyph,
+                        MatchIndices = nameIndices,
+                        Score = score,
+                        IsPinned = pinned,
+                        Icon = cachedIcon,
+                        ExecuteAction = () => OpenFile(file.FullPath)
+                    });
+
+                    if (matched.Count >= maxResults * 2)
+                    {
+                        break;
+                    }
+                }
+            }
+
+            return matched
+                .OrderByDescending(m => m.Score)
+                .ThenBy(m => m.Title, StringComparer.OrdinalIgnoreCase)
+                .Take(maxResults)
+                .ToList();
+        }, cancellationToken);
     }
 
     public void ExecuteItem(SearchResultItem item)
     {
-        if (item.Category is ResultCategory.App or ResultCategory.File or ResultCategory.Command)
+        if (item.Category is ResultCategory.App or ResultCategory.File or ResultCategory.Command or ResultCategory.Bookmark)
         {
             _usageTracker.RecordUsage(item.Id);
         }
@@ -210,6 +446,244 @@ public sealed class SearchOrchestratorService
         }
     }
 
+    private List<SearchResultItem> SearchFilesWithFilter(FileQueryFilter filter, int maxResults)
+    {
+        var matches = new List<(IndexedFile File, double Score, int[]? Indices)>(32);
+
+        foreach (IndexedFile file in _fileIndexer.GetFilesSnapshot())
+        {
+            if (!filter.MatchesMetadata(file))
+            {
+                continue;
+            }
+
+            double score;
+            int[]? indices = null;
+            if (!string.IsNullOrWhiteSpace(filter.RemainingQuery))
+            {
+                if (!FuzzyMatcher.TryMatch(filter.RemainingQuery, file.Name, out double nameScore, out int[] nameIndices))
+                {
+                    continue;
+                }
+
+                score = nameScore;
+                indices = nameIndices;
+            }
+            else
+            {
+                score = 400.0;
+            }
+
+            string id = $"file:{file.FullPath}";
+            score += _usageTracker.GetFrequencyBoost(id);
+            if (_pinnedItems.IsPinned(id))
+            {
+                score += 40.0;
+            }
+
+            if (file.IsDirectory)
+            {
+                score += 10.0;
+            }
+
+            matches.Add((file, score, indices));
+        }
+
+        var results = new List<SearchResultItem>(maxResults);
+        foreach ((IndexedFile file, double score, int[]? indices) in matches
+            .OrderByDescending(m => m.Score)
+            .ThenBy(m => m.File.Name, StringComparer.OrdinalIgnoreCase)
+            .Take(maxResults))
+        {
+            results.Add(BuildFileResult(file, score, indices, _pinnedItems.IsPinned($"file:{file.FullPath}")));
+        }
+
+        return results;
+    }
+
+    private static bool TryFindContentMatch(
+        string filePath,
+        List<string> terms,
+        CancellationToken cancellationToken,
+        out string? matchedSnippet)
+    {
+        matchedSnippet = null;
+        try
+        {
+            var info = new FileInfo(filePath);
+            if (!info.Exists || info.Length == 0 || info.Length > MaxContentScanFileBytes)
+            {
+                return false;
+            }
+
+            using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+
+            bool[] found = new bool[terms.Count];
+            int remaining = terms.Count;
+            int lineNum = 0;
+            string? firstSnippet = null;
+
+            string? line;
+            while ((line = reader.ReadLine()) is not null)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                lineNum++;
+
+                for (int i = 0; i < terms.Count; i++)
+                {
+                    if (!found[i] && line.Contains(terms[i], StringComparison.OrdinalIgnoreCase))
+                    {
+                        found[i] = true;
+                        remaining--;
+                        firstSnippet ??= FormatMatchedLine(lineNum, line);
+                    }
+                }
+
+                if (remaining == 0)
+                {
+                    matchedSnippet = firstSnippet;
+                    return true;
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch
+        {
+            // Skip unreadable or locked files
+        }
+
+        return false;
+    }
+
+    private static string FormatMatchedLine(int lineNum, string line)
+    {
+        string clean = line.Trim();
+        if (clean.Length > 72)
+        {
+            clean = clean[..72] + "…";
+        }
+
+        return $"L{lineNum}: {clean}";
+    }
+
+    private SearchResultItem? ResolveById(string id, double score, bool isPinned)
+    {
+        if (id.StartsWith("app:", StringComparison.OrdinalIgnoreCase) ||
+            id.StartsWith("uwp:", StringComparison.OrdinalIgnoreCase))
+        {
+            foreach (IndexedApp app in _appIndexer.GetAppsSnapshot())
+            {
+                if (string.Equals(app.Id, id, StringComparison.OrdinalIgnoreCase))
+                {
+                    return BuildAppResult(app, score, null, isPinned);
+                }
+            }
+
+            return null;
+        }
+
+        if (id.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
+        {
+            string path = id[5..];
+            foreach (IndexedFile file in _fileIndexer.GetFilesSnapshot())
+            {
+                if (string.Equals(file.FullPath, path, StringComparison.OrdinalIgnoreCase))
+                {
+                    return BuildFileResult(file, score, null, isPinned);
+                }
+            }
+
+            if (File.Exists(path) || Directory.Exists(path))
+            {
+                bool isDir = Directory.Exists(path);
+                string name = Path.GetFileName(path);
+                var synthetic = new IndexedFile(
+                    FullPath: path,
+                    Name: name,
+                    DirectoryName: Path.GetDirectoryName(path) ?? string.Empty,
+                    IsDirectory: isDir,
+                    CharMask: FuzzyMatcher.ComputeCharMask(name.AsSpan()));
+                return BuildFileResult(synthetic, score, null, isPinned);
+            }
+
+            return null;
+        }
+
+        if (id.StartsWith("bm:", StringComparison.OrdinalIgnoreCase))
+        {
+            foreach (IndexedBookmark bm in _bookmarkIndexer.GetBookmarksSnapshot())
+            {
+                if (string.Equals(bm.Id, id, StringComparison.OrdinalIgnoreCase))
+                {
+                    return BookmarkIndexerService.ToResult(bm, score, null, isPinned);
+                }
+            }
+
+            return null;
+        }
+
+        if (id.StartsWith("cmd:", StringComparison.OrdinalIgnoreCase))
+        {
+            SearchResultItem? cmd = _systemCommands.TryGetById(id);
+            if (cmd is not null)
+            {
+                cmd.IsPinned = isPinned;
+                return cmd;
+            }
+        }
+
+        return null;
+    }
+
+    private SearchResultItem? ReconstructPinnedFallback(PinnedEntry pinned, double score)
+    {
+        if (pinned.Category == ResultCategory.Bookmark && !string.IsNullOrWhiteSpace(pinned.Payload))
+        {
+            string url = pinned.Payload;
+            return new SearchResultItem
+            {
+                Id = pinned.Id,
+                Title = pinned.Title,
+                Subtitle = pinned.Subtitle,
+                DetailInfo = pinned.DetailInfo,
+                Category = ResultCategory.Bookmark,
+                Payload = url,
+                GlyphPathData = BookmarkIndexerService.BookmarkGlyph,
+                Score = score,
+                IsPinned = true,
+                ExecuteAction = () => OpenUrl(url)
+            };
+        }
+
+        if (pinned.Category == ResultCategory.File && !string.IsNullOrWhiteSpace(pinned.FilePath) &&
+            (File.Exists(pinned.FilePath) || Directory.Exists(pinned.FilePath)))
+        {
+            string path = pinned.FilePath;
+            _iconExtractor.TryGetCachedIcon(path, pinned.IsDirectory, out System.Windows.Media.ImageSource? cachedIcon);
+            return new SearchResultItem
+            {
+                Id = pinned.Id,
+                Title = pinned.Title,
+                Subtitle = pinned.Subtitle,
+                Category = ResultCategory.File,
+                FilePath = path,
+                IconPath = path,
+                IsDirectory = pinned.IsDirectory,
+                GlyphPathData = pinned.IsDirectory ? GenericFolderGlyph : GenericFileGlyph,
+                Score = score,
+                IsPinned = true,
+                Icon = cachedIcon,
+                ExecuteAction = () => OpenFile(path)
+            };
+        }
+
+        return null;
+    }
+
     private void SearchAppsTopK(string query, ReadOnlySpan<char> qSpan, ulong queryMask, int k, List<SearchResultItem> results)
     {
         IReadOnlyList<IndexedApp> apps = _appIndexer.GetAppsSnapshot();
@@ -224,7 +698,8 @@ public sealed class SearchOrchestratorService
                 continue;
             }
 
-            double finalScore = matchScore + 120.0 + _usageTracker.GetFrequencyBoost(app.Id);
+            double pinBonus = _pinnedItems.IsPinned(app.Id) ? 40.0 : 0.0;
+            double finalScore = matchScore + 120.0 + _usageTracker.GetFrequencyBoost(app.Id) + pinBonus;
             if (topApps.Count == k && finalScore <= minScore)
             {
                 continue;
@@ -244,39 +719,45 @@ public sealed class SearchOrchestratorService
                 FuzzyMatcher.TryMatch(query, app.Name, out _, out matchIndices);
             }
 
-            string subtitle = !string.IsNullOrWhiteSpace(app.Description)
-                ? app.Description
-                : !string.IsNullOrWhiteSpace(app.TargetPath)
-                    ? app.TargetPath
-                    : app.SourceLocation;
-
-            string iconPath = app.IconSourcePath ?? app.LaunchPath;
-            _iconExtractor.TryGetCachedIcon(iconPath, isDirectory: false, out System.Windows.Media.ImageSource? cachedIcon);
-
-            string? resolvedFilePath = app.IsStoreApp
-                ? null
-                : (!string.IsNullOrWhiteSpace(app.TargetPath) && File.Exists(app.TargetPath)
-                    ? app.TargetPath
-                    : app.LaunchPath);
-
-            results.Add(new SearchResultItem
-            {
-                Id = app.Id,
-                Title = app.Name,
-                Subtitle = subtitle,
-                Category = ResultCategory.App,
-                FilePath = resolvedFilePath,
-                IconPath = iconPath,
-                WorkingDirectory = app.WorkingDirectory,
-                Arguments = app.Arguments,
-                GlyphPathData = GenericAppGlyph,
-                MatchIndices = matchIndices,
-                Score = finalScore,
-                Icon = cachedIcon,
-                ExecuteAction = () => LaunchApplication(app, elevated: false),
-                RunAsAdminAction = app.IsStoreApp ? null : () => LaunchApplication(app, elevated: true)
-            });
+            results.Add(BuildAppResult(app, finalScore, matchIndices, _pinnedItems.IsPinned(app.Id)));
         }
+    }
+
+    private SearchResultItem BuildAppResult(IndexedApp app, double score, int[]? matchIndices, bool isPinned)
+    {
+        string subtitle = !string.IsNullOrWhiteSpace(app.Description)
+            ? app.Description
+            : !string.IsNullOrWhiteSpace(app.TargetPath)
+                ? app.TargetPath
+                : app.SourceLocation;
+
+        string iconPath = app.IconSourcePath ?? app.LaunchPath;
+        _iconExtractor.TryGetCachedIcon(iconPath, isDirectory: false, out System.Windows.Media.ImageSource? cachedIcon);
+
+        string? resolvedFilePath = app.IsStoreApp
+            ? null
+            : (!string.IsNullOrWhiteSpace(app.TargetPath) && File.Exists(app.TargetPath)
+                ? app.TargetPath
+                : app.LaunchPath);
+
+        return new SearchResultItem
+        {
+            Id = app.Id,
+            Title = app.Name,
+            Subtitle = subtitle,
+            Category = ResultCategory.App,
+            FilePath = resolvedFilePath,
+            IconPath = iconPath,
+            WorkingDirectory = app.WorkingDirectory,
+            Arguments = app.Arguments,
+            GlyphPathData = GenericAppGlyph,
+            MatchIndices = matchIndices,
+            Score = score,
+            IsPinned = isPinned,
+            Icon = cachedIcon,
+            ExecuteAction = () => LaunchApplication(app, elevated: false),
+            RunAsAdminAction = app.IsStoreApp ? null : () => LaunchApplication(app, elevated: true)
+        };
     }
 
     private void SearchFilesTopK(string query, ReadOnlySpan<char> qSpan, ulong queryMask, int k, List<SearchResultItem> results)
@@ -291,19 +772,19 @@ public sealed class SearchOrchestratorService
 
         foreach (IndexedFile file in _fileIndexer.GetFilesSnapshot())
         {
-            // O(1) 64-bit mask check skips 95-99% of non-matching files without touching strings
             if (!FuzzyMatcher.TryScore(qSpan, queryMask, file.Name, file.CharMask, out double matchScore))
             {
                 continue;
             }
 
             double score = matchScore + (file.IsDirectory ? 12.0 : 0.0);
-            if (topFiles.Count == k && score + 80.0 <= minScore)
+            if (topFiles.Count == k && score + 120.0 <= minScore)
             {
                 continue;
             }
 
-            score += _usageTracker.GetFrequencyBoost($"file:{file.FullPath}");
+            string id = $"file:{file.FullPath}";
+            score += _usageTracker.GetFrequencyBoost(id) + (_pinnedItems.IsPinned(id) ? 40.0 : 0.0);
             if (topFiles.Count == k && score <= minScore)
             {
                 continue;
@@ -323,24 +804,30 @@ public sealed class SearchOrchestratorService
                 FuzzyMatcher.TryMatch(query, file.Name, out _, out matchIndices);
             }
 
-            _iconExtractor.TryGetCachedIcon(file.FullPath, file.IsDirectory, out System.Windows.Media.ImageSource? cachedIcon);
-
-            results.Add(new SearchResultItem
-            {
-                Id = $"file:{file.FullPath}",
-                Title = file.Name,
-                Subtitle = CompactPath(file.DirectoryName),
-                Category = ResultCategory.File,
-                FilePath = file.FullPath,
-                IconPath = file.FullPath,
-                IsDirectory = file.IsDirectory,
-                GlyphPathData = file.IsDirectory ? GenericFolderGlyph : GenericFileGlyph,
-                MatchIndices = matchIndices,
-                Score = score,
-                Icon = cachedIcon,
-                ExecuteAction = () => OpenFile(file.FullPath)
-            });
+            results.Add(BuildFileResult(file, score, matchIndices, _pinnedItems.IsPinned($"file:{file.FullPath}")));
         }
+    }
+
+    private SearchResultItem BuildFileResult(IndexedFile file, double score, int[]? matchIndices, bool isPinned)
+    {
+        _iconExtractor.TryGetCachedIcon(file.FullPath, file.IsDirectory, out System.Windows.Media.ImageSource? cachedIcon);
+
+        return new SearchResultItem
+        {
+            Id = $"file:{file.FullPath}",
+            Title = file.Name,
+            Subtitle = CompactPath(file.DirectoryName),
+            Category = ResultCategory.File,
+            FilePath = file.FullPath,
+            IconPath = file.FullPath,
+            IsDirectory = file.IsDirectory,
+            GlyphPathData = file.IsDirectory ? GenericFolderGlyph : GenericFileGlyph,
+            MatchIndices = matchIndices,
+            Score = score,
+            IsPinned = isPinned,
+            Icon = cachedIcon,
+            ExecuteAction = () => OpenFile(file.FullPath)
+        };
     }
 
     private static void InsertTopK<T>(
@@ -450,6 +937,22 @@ public sealed class SearchOrchestratorService
         catch
         {
             // Ignore file open error
+        }
+    }
+
+    private static void OpenUrl(string url)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = url,
+                UseShellExecute = true
+            });
+        }
+        catch
+        {
+            // Ignore browser launch errors
         }
     }
 }

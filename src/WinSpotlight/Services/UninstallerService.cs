@@ -76,7 +76,7 @@ public static class UninstallerService
 
             using RegistryKey key = Registry.CurrentUser.CreateSubKey(UninstallRegPath);
             key.SetValue("DisplayName", "WinSpotlight");
-            key.SetValue("DisplayVersion", "3.0.0");
+            key.SetValue("DisplayVersion", "3.1.0");
             key.SetValue("Publisher", "WinSpotlight Contributors");
             key.SetValue("DisplayIcon", $"\"{exePath}\",0");
             key.SetValue("InstallLocation", Path.GetDirectoryName(exePath) ?? string.Empty);
@@ -122,16 +122,8 @@ public static class UninstallerService
     /// </summary>
     public static void PerformUninstall(bool removeUserData, bool removeExecutable)
     {
-        // 1. Remove Windows Startup value
-        try
-        {
-            using RegistryKey? runKey = Registry.CurrentUser.OpenSubKey(StartupRegPath, writable: true);
-            runKey?.DeleteValue(StartupValueName, throwOnMissingValue: false);
-        }
-        catch
-        {
-            // Ignore
-        }
+        // 1. Remove Windows Startup value & fallback shortcut
+        StartupService.Apply(enable: false, userInitiated: true);
 
         // 2. Remove winspotlight:// protocol and .wstheme associations
         foreach (string subKey in ClassSubKeys)

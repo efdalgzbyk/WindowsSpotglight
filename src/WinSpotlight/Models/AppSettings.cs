@@ -5,16 +5,25 @@ namespace WinSpotlight.Models;
 
 public sealed class AppSettings
 {
+    public const int CurrentSettingsVersion = 2;
+
+    // Schema version for safe one-time upgrade migrations (0 = pre-v3.1 settings)
+    public int SettingsVersion { get; set; }
+
     // Hotkey settings (Default: Alt + Space)
     public uint HotkeyModifiers { get; set; } = NativeMethods.MOD_ALT;
     public uint HotkeyVirtualKey { get; set; } = NativeMethods.VK_SPACE;
     public string HotkeyDisplay { get; set; } = "Alt + Space";
 
     // General behavior
-    public bool StartWithWindows { get; set; }
+    public bool StartWithWindows { get; set; } = true;
     public bool OpenOnActiveMonitor { get; set; } = true;
     public int MaxVisibleResults { get; set; } = 8;
     public bool IndexUwpApps { get; set; } = true;
+    public bool IndexBrowserBookmarks { get; set; } = true;
+    public bool ShowEmptyQuerySuggestions { get; set; } = true;
+    public bool ShowQuickPreviewByDefault { get; set; }
+    public bool EnableDirectChromeSearch { get; set; } = true;
     public bool EnableClipboardHistory { get; set; } = true;
     public bool EnableWindowSwitcher { get; set; } = true;
     public bool EnableLiveCurrency { get; set; } = true;

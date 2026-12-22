@@ -4,7 +4,7 @@
 
 **A fast, lightweight, customizable macOS Spotlight-style desktop launcher for Windows built with C# (.NET 8.0) and WPF.**
 
-[![Version](https://img.shields.io/badge/Version-3.0.0-6366F1?style=flat-square)](./src/WinSpotlight/WinSpotlight.csproj)
+[![Version](https://img.shields.io/badge/Version-3.1.0-6366F1?style=flat-square)](./src/WinSpotlight/WinSpotlight.csproj)
 [![Website](https://img.shields.io/badge/Website-Theme%20Studio-EC4899?style=flat-square)](https://efdalgzbyk.github.io/WindowsSpotglight/#theme-studio)
 [![.NET 8.0](https://img.shields.io/badge/.NET-8.0-512BD4?style=flat-square&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
 [![WPF](https://img.shields.io/badge/UI-WPF%20(Windows)-0078D4?style=flat-square&logo=windows&logoColor=white)](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/)
@@ -28,7 +28,15 @@
 
 ---
 
-## Features (v3.0)
+## Features (v3.1)
+
+### What's New in v3.1
+- **Automatic Windows Startup:** Automatically registers WinSpotlight to start silently in the System Tray on Windows sign-in (`HKCU\...\Run` with Startup-folder fallback and path reconciliation), toggleable anytime from the tray menu or Settings.
+- **Adaptive Theme Sizing & Zero Clipping:** Dynamically sizes to every `.wstheme` width (Unified & Detached layouts) and active monitor work area with DPI-accurate positioning and Acrylic clip updates.
+- **Quick Look Split-View Preview (`Tab`):** Press `Tab` on any result to preview scaled images, text/code snippets, folder contents, clipboard entries, bookmark URLs, and file metadata in a matching right-hand panel.
+- **Structured File Filters & Content Search:** Supports `ext:pdf`, `ext:jpg,png`, `folder:downloads`, `type:folder`, and async `content:<text>` full-text search.
+- **Pinned Quick Access (`Ctrl + P`) & Empty-Bar Suggestions:** Pin favorite apps, files, bookmarks, or commands and access pinned/top-used items immediately when opening the empty bar.
+- **Browser Bookmarks (`bm` & Global) & Direct Chrome Search (`chrome` / `c`):** Auto-indexes Chromium bookmarks (Chrome, Edge, Brave, Vivaldi, Opera) and adds direct Google Chrome search (`chrome <query>`, `c <query>`, plus an always-available bottom Chrome search option).
 
 ### Performance, RAM Optimization & Clean Uninstall (v3.0)
 - **64-Bit `CharMask` Pre-Filter & Top-K Search:** Rejects 95%+ of non-matching entries across 25,000 indexed files in a single bitwise CPU instruction with zero LINQ sorting and lazy highlight-index calculation (only for the final visible items).
@@ -76,6 +84,8 @@
 | **`Alt + Space`** *(configurable)* | Toggle WinSpotlight on the active monitor |
 | **`↑`** / **`↓`** | Navigate through search results |
 | **`Enter`** | Launch app, open file, focus window, copy calc/clipboard result, or run command |
+| **`Tab`** | Toggle the **Quick Look** split-view preview pane |
+| **`Ctrl + P`** | Pin or unpin the selected app, file, bookmark, or command to Quick Access |
 | **`Ctrl + Enter`** | Reveal selected file or application in Windows File Explorer (`explorer.exe /select`) |
 | **`Ctrl + Shift + Enter`** | Run selected desktop app or terminal command as **Administrator** |
 | **`Ctrl + C`** | Copy selected item's path, URL, or result directly to the clipboard |
@@ -87,6 +97,9 @@
 | Input | Description | Category |
 | :--- | :--- | :--- |
 | `> <command>` | Run shell command in Windows Terminal / PowerShell | `Terminal` |
+| `chrome <query>` · `c <query>` | Search Google or open a URL directly in Google Chrome (`chrome.exe`) | `Web` |
+| `bm [query]` | List or filter browser bookmarks (Edge, Chrome, Brave, Vivaldi, Opera) | `Bookmark` |
+| `ext:pdf` · `folder:downloads` · `content:foo` | Filter files by extension, folder, type (`type:folder`), or text content | `File` |
 | `w <query>` | List or filter currently open desktop windows | `Window` |
 | `/clip [filter]` | Search saved clipboard history (`/clip clear` to wipe) | `Clipboard` |
 | `/settings` | Open Preferences & Search Bar Appearance Studio | `Command` |
